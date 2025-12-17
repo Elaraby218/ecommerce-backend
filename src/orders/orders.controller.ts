@@ -1,0 +1,117 @@
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request, ParseIntPipe, HttpCode, HttpStatus } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role, OrderStatus } from '@prisma/client';
+import { AuthGuard } from '@nestjs/passport';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+
+@ApiTags('9. Orders')
+@Controller()
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  // --- User Endpoints ---
+
+  @Post('orders')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Create Order (Checkout)' })
+  @ApiBody({ schema: { type: 'object', properties: { addressId: { type: 'number' } } } })
+  create(@Request() req, @Body('addressId', ParseIntPipe) addressId: number) {
+    return this.ordersService.create(req.user.id, addressId);
+  }
+
+  @Get('orders')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Get my orders' })
+  findMyOrders(@Request() req) {
+    return this.ordersService.findAllUser(req.user.id);
+  }
+
+  @Get('orders/:orderId')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Get my order details' })
+  findMyOrder(@Request() req, @Param('orderId', ParseIntPipe) orderId: number) {
+    return this.ordersService.findOneUser(req.user.id, orderId);
+  }
+
+  @Get('orders/:orderId/status')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Track order status' })
+  async trackOrder(@Request() req, @Param('orderId', ParseIntPipe) orderId: number) {
+    const order = await this.ordersService.findOneUser(req.user.id, orderId);
+    return { status: order.order_status, history: order.status_history };
+  }
+
+
+  // --- Admin Endpoints ---
+
+  @Get('admin/orders')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'List all orders' })
+  findAllAdmin() {
+    return this.ordersService.findAllAdmin();
+  }
+
+  @Get('admin/orders/:orderId')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get order details (Admin)' })
+  findOneAdmin(@Param('orderId', ParseIntPipe) orderId: number) {
+    return this.ordersService.findOneAdmin(orderId);
+  }
+
+  @Get('admin/orders/:orderId/history')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get order history' })
+  async getHistory(@Param('orderId', ParseIntPipe) orderId: number) {
+     const order = await this.ordersService.findOneAdmin(orderId);
+     return order.status_history;
+  }
+
+  @Patch('admin/orders/:orderId/status')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update Order Status' })
+  @ApiBody({ schema: { type: 'object', properties: { status: { type: 'string', enum: Object.values(OrderStatus) } } } })
+  updateStatus(
+    @Request() req,
+    @Param('orderId', ParseIntPipe) orderId: number,
+    @Body('status') status: OrderStatus,
+  ) {
+    return this.ordersService.updateStatus(orderId, status, req.user.id);
+  }
+
+  @Post('admin/orders/:orderId/note')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Add note to order' })
+  @ApiBody({ schema: { type: 'object', properties: { note: { type: 'string' } } } })
+  addNote(
+    @Param('orderId', ParseIntPipe) orderId: number,
+    @Body('note') note: string,
+  ) {
+    return this.ordersService.addNote(orderId, note);
+  }
+
+  @Post('admin/orders/:orderId/refund')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Process Refund' })
+  refund(@Param('orderId', ParseIntPipe) orderId: number) {
+    return this.ordersService.refund(orderId);
+  }
+}

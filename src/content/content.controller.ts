@@ -1,0 +1,79 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { ContentService } from './content.service';
+import { CreateAnnouncementDto } from './dto/create-announcement.dto';
+import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '@prisma/client';
+import { AuthGuard } from '@nestjs/passport';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+
+@ApiTags('12. Homepage & Content')
+@Controller()
+export class ContentController {
+  constructor(private readonly contentService: ContentService) {}
+
+  // --- Public ---
+
+  @Get('homepage')
+  @ApiOperation({ summary: 'Get Homepage Content' })
+  getHomepage() {
+    return this.contentService.getHomepage();
+  }
+
+  // --- Admin ---
+
+  @Post('admin/content/announcements')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Create Announcement' })
+  createAnn(@Body() dto: CreateAnnouncementDto) {
+    return this.contentService.createAnnouncement(dto);
+  }
+
+  @Patch('admin/content/announcements/:id')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update Announcement' })
+  updateAnn(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateAnnouncementDto) {
+    return this.contentService.updateAnnouncement(id, dto);
+  }
+
+  @Delete('admin/content/announcements/:id')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Delete Announcement' })
+  removeAnn(@Param('id', ParseIntPipe) id: number) {
+    return this.contentService.removeAnnouncement(id);
+  }
+
+  @Post('admin/content/sections')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Create Homepage Section' })
+  createSec(@Body() body: any) { // Typed to any for speed, ideally DTO
+    return this.contentService.createSection(body);
+  }
+
+  @Patch('admin/content/sections/:id')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update Homepage Section' })
+  updateSec(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+    return this.contentService.updateSection(id, body);
+  }
+
+  @Delete('admin/content/sections/:id')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Delete Homepage Section' })
+  removeSec(@Param('id', ParseIntPipe) id: number) {
+    return this.contentService.removeSection(id);
+  }
+}

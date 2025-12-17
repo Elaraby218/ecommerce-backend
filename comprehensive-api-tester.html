@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Raw API Tester (14 Groups)</title>
+    <style>
+        body { font-family: monospace; display: flex; height: 100vh; margin: 0; }
+        .sidebar { width: 250px; background: #eee; overflow-y: auto; border-right: 1px solid #999; padding: 10px; }
+        .main { flex: 1; padding: 20px; display: flex; flex-direction: column; overflow-y: auto; }
+        .auth-bar { background: #ddd; padding: 10px; margin-bottom: 20px; border-bottom: 1px solid #999; }
+        .group-header { font-weight: bold; margin-top: 15px; text-decoration: underline; cursor: pointer; }
+        .endpoint { cursor: pointer; padding: 5px; border-bottom: 1px solid #ccc; }
+        .endpoint:hover { background: #fff; }
+        .method { font-weight: bold; display: inline-block; width: 60px; }
+        .POST { color: green; } .GET { color: blue; } .DELETE { color: red; } .PATCH { color: orange; }
+        
+        input, textarea, select { width: 100%; font-family: monospace; padding: 5px; margin-bottom: 10px; box-sizing: border-box; }
+        textarea { height: 200px; }
+        pre { background: #333; color: #0f0; padding: 10px; overflow: auto; min-height: 200px; }
+        button { padding: 10px 20px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar" id="sidebar">
+    <!-- Groups will be inserted here -->
+</div>
+
+<div class="main">
+    <div class="auth-bar">
+        <label>Admin Token:</label>
+        <input type="text" id="adminToken" placeholder="Paste Admin JWT here..." onchange="saveTokens()">
+        <label>User Token:</label>
+        <input type="text" id="userToken" placeholder="Paste User JWT here..." onchange="saveTokens()">
+        <button onclick="clearTokens()">Clear Tokens</button>
+    </div>
+
+    <div id="requestArea">
+        <h2 id="epTitle">Select an Endpoint</h2>
+        <div style="background: #f9f9f9; padding: 15px; border: 1px solid #ccc;">
+            <label>Method:</label>
+            <input type="text" id="method" readonly style="width: 100px;">
+            <label>URL:</label>
+            <input type="text" id="url" value="http://localhost:3000/api/...">
+            
+            <label>Auth Required:</label>
+            <select id="authType">
+                <option value="none">None</option>
+                <option value="admin">Admin Token</option>
+                <option value="user">User Token</option>
+            </select>
+
+            <div id="bodyContainer">
+                <label>JSON Body:</label>
+                <textarea id="jsonBody">{}</textarea>
+            </div>
+
+            <button onclick="sendRequest()">SEND REQUEST</button>
+        </div>
+    </div>
+
+    <h3>Response:</h3>
+    <div id="status"></div>
+    <pre id="response">Waiting...</pre>
+</div>
+
+<script>
+    // --- CONFIGURATION: ALL 14 GROUPS ---
+    const API_BASE = 'http://localhost:3000/api';
+    
+    const GROUPS = [
+        {
+            name: "1. Auth (Public)",
+            endpoints: [
+                { method: "POST", path: "/auth/register", auth: "none", body: { email: "user@test.com", password: "123", fullName: "Test User" } },
+                { method: "POST", path: "/auth/login", auth: "none", body: { email: "user@test.com", password: "123" } },
+                { method: "POST", path: "/auth/logout", auth: "user", body: {} },
+                { method: "POST", path: "/auth/refresh", auth: "user", body: {} }
+            ]
+        },
+        {
+            name: "2. Admin Auth",
+            endpoints: [
+                { method: "POST", path: "/admin/auth/login", auth: "none", body: { email: "admin@example.com", password: "admin123" } },
+                { method: "POST", path: "/admin/auth/logout", auth: "admin", body: {} }
+            ]
+        },
+        {
+            name: "3. Users (Admin)",
+            endpoints: [
+                { method: "GET", path: "/admin/users", auth: "admin" },
+                { method: "GET", path: "/admin/users/1", auth: "admin" },
+                { method: "PATCH", path: "/admin/users/1/suspend", auth: "admin", body: {} },
+                { method: "PATCH", path: "/admin/users/1/activate", auth: "admin", body: {} },
+                { method: "POST", path: "/admin/users/1/force-logout", auth: "admin", body: {} },
+                { method: "GET", path: "/admin/users/1/orders", auth: "admin" },
+                { method: "GET", path: "/admin/users/1/cart", auth: "admin" },
+                { method: "GET", path: "/admin/users/1/wishlist", auth: "admin" }
+            ]
+        },
+        {
+            name: "4. Categories",
+            endpoints: [
+                { method: "GET", path: "/categories", auth: "none" },
+                { method: "POST", path: "/admin/categories", auth: "admin", body: { name_en: "Electronics", name_ar: "إلكترونيات", description_en: "Gadgets", display_order: 1 } },
+                { method: "PATCH", path: "/admin/categories/1", auth: "admin", body: { name_en: "Updated Name" } },
+                { method: "DELETE", path: "/admin/categories/1", auth: "admin" },
+                { method: "POST", path: "/admin/subcategories", auth: "admin", body: { category_id: 1, name_en: "Phones", name_ar: "هواتف" } },
+                { method: "DELETE", path: "/admin/subcategories/1", auth: "admin" }
+            ]
+        },
+        {
+            name: "5. Products",
+            endpoints: [
+                { method: "GET", path: "/products", auth: "none" },
+                { method: "GET", path: "/products/1", auth: "none" },
+                { method: "GET", path: "/products/search?q=phone", auth: "none" },
+                { method: "POST", path: "/admin/products", auth: "admin", body: { 
+                    name_en: "iPhone 15", name_ar: "ايفون 15", 
+                    description_en: "Latest phone", description_ar: "أحدث هاتف",
+                    price: 999.99, discount_price: 899.99,
+                    sku: "IPH-15-PRO", brand: "Apple",
+                    category_id: 1, subcategory_id: 1,
+                    initial_stock: 50, min_stock_threshold: 10
+                }},
+                { method: "PATCH", path: "/admin/products/1", auth: "admin", body: { price: 899.99 } },
+                { method: "PATCH", path: "/admin/products/1/status", auth: "admin", body: { status: "DRAFT" } },
+                { method: "DELETE", path: "/admin/products/1", auth: "admin" }
+            ]
+        },
+        {
+            name: "6. Inventory",
+            endpoints: [
+                { method: "GET", path: "/admin/inventory", auth: "admin" },
+                { method: "GET", path: "/admin/inventory/1", auth: "admin" },
+                { method: "PATCH", path: "/admin/inventory/1/increase", auth: "admin", body: { quantity: 10 } },
+                { method: "PATCH", path: "/admin/inventory/1/decrease", auth: "admin", body: { quantity: 5 } },
+                { method: "PATCH", path: "/admin/inventory/1/threshold", auth: "admin", body: { threshold: 20 } }
+            ]
+        },
+        {
+            name: "7. Cart",
+            endpoints: [
+                { method: "GET", path: "/cart", auth: "user" },
+                { method: "POST", path: "/cart/items", auth: "user", body: { productId: 1, quantity: 1 } },
+                { method: "PATCH", path: "/cart/items/1", auth: "user", body: { quantity: 2 } },
+                { method: "DELETE", path: "/cart/items/1", auth: "user" },
+                { method: "DELETE", path: "/cart/clear", auth: "user" }
+            ]
+        },
+        {
+            name: "8. Wishlist",
+            endpoints: [
+                { method: "GET", path: "/wishlist", auth: "user" },
+                { method: "POST", path: "/wishlist/items", auth: "user", body: { productId: 1 } },
+                { method: "DELETE", path: "/wishlist/items/1", auth: "user" }
+            ]
+        },
+        {
+            name: "9. Orders",
+            endpoints: [
+                { method: "POST", path: "/orders", auth: "user", body: { addressId: 1, paymentMethod: "CREDIT_CARD" } },
+                { method: "GET", path: "/orders", auth: "user" },
+                { method: "GET", path: "/orders/1", auth: "user" },
+                { method: "GET", path: "/admin/orders", auth: "admin" },
+                { method: "GET", path: "/admin/orders/1", auth: "admin" },
+                { method: "PATCH", path: "/admin/orders/1/status", auth: "admin", body: { status: "SHIPPED" } },
+                { method: "POST", path: "/admin/orders/1/note", auth: "admin", body: { note: "Customer called" } },
+                { method: "POST", path: "/admin/orders/1/refund", auth: "admin", body: { amount: 50.00, reason: "Defective" } }
+            ]
+        },
+        {
+            name: "10. Order Tracking",
+            endpoints: [
+                { method: "GET", path: "/orders/1/status", auth: "user" },
+                { method: "GET", path: "/admin/orders/1/history", auth: "admin" }
+            ]
+        },
+        {
+            name: "11. Payments",
+            endpoints: [
+                { method: "POST", path: "/payments/initiate", auth: "user", body: { orderId: 1, provider: "STRIPE" } },
+                { method: "GET", path: "/payments/status/1", auth: "user" },
+                { method: "GET", path: "/admin/payments", auth: "admin" }
+            ]
+        },
+        {
+            name: "12. Homepage",
+            endpoints: [
+                { method: "GET", path: "/homepage", auth: "none" },
+                { method: "POST", path: "/admin/content/announcements", auth: "admin", body: { title_en: "Sale", title_ar: "تخفيضات", active: true } },
+                { method: "POST", path: "/admin/content/sections", auth: "admin", body: { type: "FEATURED", title_en: "Featured", title_ar: "مميز", display_order: 1 } }
+            ]
+        },
+        {
+            name: "13. Reports",
+            endpoints: [
+                { method: "GET", path: "/admin/reports/sales", auth: "admin" },
+                { method: "GET", path: "/admin/reports/orders", auth: "admin" },
+                { method: "GET", path: "/admin/reports/products", auth: "admin" },
+                { method: "GET", path: "/admin/reports/users", auth: "admin" }
+            ]
+        },
+        {
+            name: "14. Admin Logs",
+            endpoints: [
+                { method: "GET", path: "/admin/logs", auth: "admin" }
+            ]
+        }
+    ];
+
+    // --- SETUP UI ---
+    window.onload = () => {
+        const sb = document.getElementById('sidebar');
+        GROUPS.forEach(g => {
+            const h = document.createElement('div');
+            h.className = 'group-header';
+            h.innerText = g.name;
+            sb.appendChild(h);
+
+            g.endpoints.forEach(ep => {
+                const d = document.createElement('div');
+                d.className = 'endpoint';
+                d.innerHTML = `<span class="method ${ep.method}">${ep.method}</span> ${ep.path}`;
+                d.onclick = () => loadEndpoint(ep);
+                sb.appendChild(d);
+            });
+        });
+
+        // Load tokens
+        document.getElementById('adminToken').value = localStorage.getItem('adminToken') || '';
+        document.getElementById('userToken').value = localStorage.getItem('userToken') || '';
+    };
+
+    function saveTokens() {
+        localStorage.setItem('adminToken', document.getElementById('adminToken').value);
+        localStorage.setItem('userToken', document.getElementById('userToken').value);
+    }
+    function clearTokens() {
+        localStorage.removeItem('adminToken'); localStorage.removeItem('userToken');
+        document.getElementById('adminToken').value = '';
+        document.getElementById('userToken').value = '';
+    }
+
+    function loadEndpoint(ep) {
+        document.getElementById('epTitle').innerText = `${ep.method} ${ep.path}`;
+        document.getElementById('method').value = ep.method;
+        document.getElementById('url').value = API_BASE + ep.path;
+        document.getElementById('authType').value = ep.auth;
+        
+        const jsonBody = document.getElementById('jsonBody');
+        if (ep.body) {
+            jsonBody.value = JSON.stringify(ep.body, null, 2);
+            document.getElementById('bodyContainer').style.display = 'block';
+        } else {
+            jsonBody.value = '';
+            document.getElementById('bodyContainer').style.display = 'none';
+        }
+    }
+
+    async function sendRequest() {
+        const method = document.getElementById('method').value;
+        const url = document.getElementById('url').value;
+        const authType = document.getElementById('authType').value;
+        const bodyStr = document.getElementById('jsonBody').value;
+        
+        let headers = { 'Content-Type': 'application/json' };
+        
+        // Add auth
+        if (authType === 'admin') {
+            const t = document.getElementById('adminToken').value;
+            if (t) headers['Authorization'] = `Bearer ${t}`;
+        } else if (authType === 'user') {
+            const t = document.getElementById('userToken').value;
+            if (t) headers['Authorization'] = `Bearer ${t}`;
+        }
+
+        document.getElementById('status').innerText = 'Sending...';
+        document.getElementById('response').innerText = '';
+
+        try {
+            const opts = { method, headers };
+            if (method !== 'GET' && method !== 'DELETE' && bodyStr) {
+                try {
+                    JSON.parse(bodyStr); // Validate
+                    opts.body = bodyStr;
+                } catch(e) {
+                    alert("Invalid JSON in body!");
+                    return;
+                }
+            }
+
+            const res = await fetch(url, opts);
+            document.getElementById('status').innerText = `Status: ${res.status} ${res.statusText}`;
+            
+            const txt = await res.text();
+            try {
+                const json = JSON.parse(txt);
+                document.getElementById('response').innerText = JSON.stringify(json, null, 2);
+                
+                // Auto-save tokens if login
+                if (url.includes('/login') && json.access_token) {
+                    if (url.includes('/admin/')) {
+                        document.getElementById('adminToken').value = json.access_token;
+                    } else {
+                        document.getElementById('userToken').value = json.access_token;
+                    }
+                    saveTokens();
+                }
+
+            } catch(e) {
+                document.getElementById('response').innerText = txt;
+            }
+
+        } catch(err) {
+            document.getElementById('status').innerText = 'Error';
+            document.getElementById('response').innerText = err.message;
+        }
+    }
+
+</script>
+</body>
+</html>

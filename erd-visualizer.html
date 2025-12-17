@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ERD Visualizer</title>
+    <script type="module">
+      import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    </script>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; }
+        h1 { margin-bottom: 20px; }
+        .diagram-container { border: 1px solid #ccc; padding: 20px; border-radius: 8px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>E-commerce V2 - Database Schema (ERD)</h1>
+    <div class="mermaid">
+    erDiagram
+        %% USERS
+        User {
+            int id PK
+            string email
+            string role "ADMIN|USER"
+            string status "ACTIVE|SUSPENDED"
+        }
+        Address {
+            int id PK
+            int user_id FK
+            string city
+            string street
+        }
+        User ||--o{ Address : "has"
+        User ||--o{ Order : "places"
+        User ||--o| Cart : "owns"
+        User ||--o| Wishlist : "owns"
+
+        %% CATALOG
+        Category {
+            int id PK
+            string name_en
+        }
+        Subcategory {
+            int id PK
+            int category_id FK
+            string name_en
+        }
+        Product {
+            int id PK
+            string sku
+            string name_en
+            decimal price
+            int category_id FK
+            int subcategory_id FK
+        }
+        Category ||--o{ Subcategory : "has"
+        Category ||--o{ Product : "contains"
+        Subcategory ||--o{ Product : "contains"
+
+        %% INVENTORY
+        Inventory {
+            int id PK
+            int product_id FK
+            int stock
+        }
+        Product ||--o| Inventory : "has_stock"
+
+        %% CART
+        Cart {
+            int id PK
+            int user_id FK
+        }
+        CartItem {
+            int id PK
+            int cart_id FK
+            int product_id FK
+            int qty
+        }
+        Cart ||--o{ CartItem : "contains"
+        Product ||--o{ CartItem : "in_cart"
+
+        %% WISHLIST
+        Wishlist {
+            int id PK
+            int user_id FK
+        }
+        WishlistItem {
+            int id PK
+            int wishlist_id FK
+            int product_id FK
+        }
+        Wishlist ||--o{ WishlistItem : "contains"
+        Product ||--o{ WishlistItem : "in_wishlist"
+
+        %% ORDERS
+        Order {
+            int id PK
+            int user_id FK
+            decimal total
+            string status
+        }
+        OrderItem {
+            int id PK
+            int order_id FK
+            int product_id FK
+            int qty
+        }
+        Order ||--o{ OrderItem : "contains"
+        Product ||--o{ OrderItem : "in_order"
+        
+        %% PAYMENTS
+        Payment {
+            int id PK
+            int order_id FK
+            decimal amount
+        }
+        Order ||--o{ Payment : "has"
+
+        %% LOGS
+        AdminLog {
+            int id PK
+            int admin_id FK
+            string action
+        }
+        User ||--o{ AdminLog : "logs"
+
+        %% CONTENT
+        HomepageAnnouncement {
+            int id PK
+            string message
+        }
+    </div>
+</body>
+</html>

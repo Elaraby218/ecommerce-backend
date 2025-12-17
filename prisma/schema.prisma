@@ -1,0 +1,372 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --------------------------------------
+// 3. Users & Accounts
+// --------------------------------------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id             Int           @id @default(autoincrement())
+  full_name      String
+  email          String        @unique
+  password_hash  String
+  role           Role          @default(USER)
+  email_verified Boolean       @default(false)
+  account_status AccountStatus @default(ACTIVE)
+  created_at     DateTime      @default(now())
+  updated_at     DateTime      @updatedAt
+  last_login_at  DateTime?
+  token_version  Int           @default(1)
+
+  // Relations
+  addresses     Address[]
+  cart          Cart?
+  wishlist      Wishlist?
+  orders        Order[]
+  admin_logs    AdminLog[] // Actions performed by this admin
+
+  @@map("users")
+}
+
+// --------------------------------------
+// 4. Address Management
+// --------------------------------------
+
+model Address {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  country     String
+  city        String
+  street      String
+  building    String
+  postal_code String
+  is_default  Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  // Relations
+  user   User    @relation(fields: [user_id], references: [id])
+  orders Order[]
+
+  @@map("addresses")
+}
+
+// --------------------------------------
+// 5. Categories & Subcategories
+// --------------------------------------
+
+enum VisibilityStatus {
+  VISIBLE
+  HIDDEN
+}
+
+model Category {
+  id             Int              @id @default(autoincrement())
+  name_en        String
+  name_ar        String
+  description_en String?
+  description_ar String?
+  image_url      String?
+  display_order  Int              @default(0)
+  status         VisibilityStatus @default(VISIBLE)
+  created_at     DateTime         @default(now())
+
+  // Relations
+  subcategories Subcategory[]
+  products      Product[]
+
+  @@map("categories")
+}
+
+model Subcategory {
+  id          Int              @id @default(autoincrement())
+  category_id Int
+  name_en     String
+  name_ar     String
+  status      VisibilityStatus @default(VISIBLE)
+  created_at  DateTime         @default(now())
+
+  // Relations
+  category Category  @relation(fields: [category_id], references: [id])
+  products Product[]
+
+  @@map("subcategories")
+}
+
+// --------------------------------------
+// 6. Products
+// --------------------------------------
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Product {
+  id             Int           @id @default(autoincrement())
+  name_en        String
+  name_ar        String
+  description_en String
+  description_ar String
+  price          Decimal       @db.Decimal(10, 2)
+  discount_price Decimal?      @db.Decimal(10, 2)
+  sku            String        @unique
+  brand          String?
+  category_id    Int
+  subcategory_id Int
+  status         ProductStatus @default(ACTIVE)
+  is_deleted     Boolean       @default(false) // Soft delete support
+  created_at     DateTime      @default(now())
+  updated_at     DateTime      @updatedAt
+
+  // Relations
+  category       Category        @relation(fields: [category_id], references: [id])
+  subcategory    Subcategory     @relation(fields: [subcategory_id], references: [id])
+  inventory      Inventory?
+  cart_items     CartItem[]
+  wishlist_items WishlistItem[]
+  order_items    OrderItem[]
+
+  @@map("products")
+}
+
+// --------------------------------------
+// 7. Inventory Management
+// --------------------------------------
+
+model Inventory {
+  id                  Int      @id @default(autoincrement())
+  product_id          Int      @unique
+  stock_quantity      Int      @default(0)
+  min_stock_threshold Int      @default(5)
+  updated_at          DateTime @updatedAt
+
+  // Relations
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@map("inventory")
+}
+
+// --------------------------------------
+// 8. Cart System
+// --------------------------------------
+
+model Cart {
+  id         Int      @id @default(autoincrement())
+  user_id    Int      @unique
+  updated_at DateTime @updatedAt
+
+  // Relations
+  user  User       @relation(fields: [user_id], references: [id])
+  items CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id             Int     @id @default(autoincrement())
+  cart_id        Int
+  product_id     Int
+  quantity       Int
+  price_snapshot Decimal @db.Decimal(10, 2)
+
+  // Relations
+  cart    Cart    @relation(fields: [cart_id], references: [id])
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@map("cart_items")
+}
+
+// --------------------------------------
+// 9. Wishlist & Favorites
+// --------------------------------------
+
+model Wishlist {
+  id         Int      @id @default(autoincrement())
+  user_id    Int      @unique
+  created_at DateTime @default(now())
+
+  // Relations
+  user  User           @relation(fields: [user_id], references: [id])
+  items WishlistItem[]
+
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  id          Int      @id @default(autoincrement())
+  wishlist_id Int
+  product_id  Int
+  created_at  DateTime @default(now())
+
+  // Relations
+  wishlist Wishlist @relation(fields: [wishlist_id], references: [id])
+  product  Product  @relation(fields: [product_id], references: [id])
+
+  @@map("wishlist_items")
+}
+
+// --------------------------------------
+// 10. Orders
+// --------------------------------------
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+model Order {
+  id              Int           @id @default(autoincrement())
+  user_id         Int
+  address_id      Int
+  total_price     Decimal       @db.Decimal(10, 2)
+  discount_amount Decimal       @default(0) @db.Decimal(10, 2)
+  payment_status  PaymentStatus @default(PENDING)
+  order_status    OrderStatus   @default(PENDING)
+  created_at      DateTime      @default(now())
+
+  // Relations
+  user           User                 @relation(fields: [user_id], references: [id])
+  address        Address              @relation(fields: [address_id], references: [id])
+  items          OrderItem[]
+  status_history OrderStatusHistory[]
+  payments       Payment[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id                Int     @id @default(autoincrement())
+  order_id          Int
+  product_id        Int
+  quantity          Int
+  price_at_purchase Decimal @db.Decimal(10, 2)
+
+  // Relations
+  order   Order   @relation(fields: [order_id], references: [id])
+  product Product @relation(fields: [product_id], references: [id])
+
+  @@map("order_items")
+}
+
+// --------------------------------------
+// 11. Order Status History
+// --------------------------------------
+
+enum ChangedBy {
+  ADMIN
+  SYSTEM
+}
+
+model OrderStatusHistory {
+  id         Int         @id @default(autoincrement())
+  order_id   Int
+  status     OrderStatus
+  changed_by ChangedBy
+  changed_at DateTime    @default(now())
+  note       String?
+
+  // Relations
+  order Order @relation(fields: [order_id], references: [id])
+
+  @@map("order_status_history")
+}
+
+// --------------------------------------
+// 12. Payments
+// --------------------------------------
+
+enum PaymentTransactionStatus {
+  SUCCESS
+  FAILED
+  PENDING
+}
+
+model Payment {
+  id                    Int                      @id @default(autoincrement())
+  order_id              Int
+  payment_method        String
+  amount                Decimal                  @db.Decimal(10, 2)
+  currency              String                   @default("USD")
+  status                PaymentTransactionStatus
+  transaction_reference String?
+  created_at            DateTime                 @default(now())
+
+  // Relations
+  order Order @relation(fields: [order_id], references: [id])
+
+  @@map("payments")
+}
+
+// --------------------------------------
+// 13. Homepage & Content
+// --------------------------------------
+
+model HomepageAnnouncement {
+  id         Int      @id @default(autoincrement())
+  message_en String
+  message_ar String
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  @@map("homepage_announcements")
+}
+
+model HomepageSection {
+  id            Int     @id @default(autoincrement())
+  title_en      String
+  title_ar      String
+  image_url     String?
+  link          String?
+  display_order Int     @default(0)
+  is_visible    Boolean @default(true)
+
+  @@map("homepage_sections")
+}
+
+// --------------------------------------
+// 14. Admin Activity Logging
+// --------------------------------------
+
+model AdminLog {
+  id           Int      @id @default(autoincrement())
+  admin_id     Int
+  action       String
+  target_table String
+  target_id    String // Storing as String to carry potentially different ID types if needed, though mostly Int
+  created_at   DateTime @default(now())
+
+  // Relations
+  admin User @relation(fields: [admin_id], references: [id])
+
+  @@map("admin_logs")
+}
