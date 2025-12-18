@@ -26,6 +26,7 @@ erDiagram
         int id PK
         string name_en
         string name_ar
+        string image_url
     }
     SUBCATEGORY {
         int id PK

@@ -2,10 +2,25 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto, CreateSubcategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import sharp from 'sharp';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private prisma: PrismaService) {}
+  private readonly uploadDir = path.join(process.cwd(), 'uploads', 'categories');
+
+  constructor(private prisma: PrismaService) {
+    this.ensureUploadDir();
+  }
+
+  private async ensureUploadDir() {
+    try {
+      await fs.access(this.uploadDir);
+    } catch {
+      await fs.mkdir(this.uploadDir, { recursive: true });
+    }
+  }
 
   async create(data: CreateCategoryDto) {
     return this.prisma.category.create({ data });
@@ -59,6 +74,37 @@ export class CategoriesService {
     return this.prisma.category.update({
       where: { id },
       data,
+    });
+  }
+
+  async uploadImage(id: number, file: Express.Multer.File) {
+    const category = await this.prisma.category.findUnique({ where: { id } });
+    if (!category) throw new NotFoundException('Category not found');
+
+    // Generate unique filename
+    const filename = `${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`;
+    const filepath = path.join(this.uploadDir, filename);
+
+    // Optimize and save image
+    await sharp(file.buffer)
+      .resize(800, 800, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 80 })
+      .toFile(filepath);
+
+    // If there was an old image, delete it
+    if (category.image_url && category.image_url.startsWith('/uploads/categories/')) {
+      const oldPath = path.join(process.cwd(), category.image_url);
+      try {
+        await fs.unlink(oldPath);
+      } catch (err) {
+        console.error('Failed to delete old category image:', err);
+      }
+    }
+
+    const url = `/uploads/categories/${filename}`;
+    return this.prisma.category.update({
+      where: { id },
+      data: { image_url: url },
     });
   }
 
