@@ -1,10 +1,10 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request, ParseIntPipe, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request, ParseIntPipe, HttpCode, HttpStatus, Query } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role, OrderStatus } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody, ApiQuery } from '@nestjs/swagger';
 
 @ApiTags('9. Orders')
 @Controller()
@@ -17,9 +17,13 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Create Order (Checkout)' })
-  @ApiBody({ schema: { type: 'object', properties: { addressId: { type: 'number' } } } })
-  create(@Request() req, @Body('addressId', ParseIntPipe) addressId: number) {
-    return this.ordersService.create(req.user.id, addressId);
+  @ApiBody({ schema: { type: 'object', properties: { addressId: { type: 'number' }, couponCode: { type: 'string' } } } })
+  create(
+    @Request() req,
+    @Body('addressId', ParseIntPipe) addressId: number,
+    @Body('couponCode') couponCode?: string,
+  ) {
+    return this.ordersService.create(req.user.id, addressId, couponCode);
   }
 
   @Get('orders')
@@ -54,9 +58,26 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'List all orders' })
-  findAllAdmin() {
-    return this.ordersService.findAllAdmin();
+  @ApiOperation({ summary: 'List all orders with filters' })
+  @ApiQuery({ name: 'userId', required: false })
+  @ApiQuery({ name: 'status', required: false })
+  @ApiQuery({ name: 'paymentStatus', required: false })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  findAllAdmin(
+    @Query('userId') userId?: string,
+    @Query('status') status?: string,
+    @Query('paymentStatus') paymentStatus?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.ordersService.findAllAdmin({
+      userId: userId ? parseInt(userId) : undefined,
+      status,
+      paymentStatus,
+      startDate,
+      endDate,
+    });
   }
 
   @Get('admin/orders/:orderId')

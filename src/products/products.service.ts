@@ -33,11 +33,51 @@ export class ProductsService {
     });
   }
 
-  async findAllPublic() {
-    return this.prisma.product.findMany({
-      where: { is_deleted: false, status: 'ACTIVE' },
-      include: { category: true, subcategory: true, inventory: true },
+  async findAllPublic(filters?: {
+    category?: number;
+    minPrice?: number;
+    maxPrice?: number;
+    brand?: string;
+    status?: string;
+  }) {
+    const where: any = { is_deleted: false, status: 'ACTIVE' };
+
+    // Apply filters
+    if (filters?.category) {
+      where.category_id = filters.category;
+    }
+    if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
+      where.price = {};
+      if (filters.minPrice !== undefined) where.price.gte = filters.minPrice;
+      if (filters.maxPrice !== undefined) where.price.lte = filters.maxPrice;
+    }
+    if (filters?.brand) {
+      where.brand = { contains: filters.brand, mode: 'insensitive' };
+    }
+    if (filters?.status) {
+      where.status = filters.status;
+    }
+
+    const products = await this.prisma.product.findMany({
+      where,
+      include: {
+        category: true,
+        subcategory: true,
+        inventory: true,
+        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+        reviews: { where: { status: 'APPROVED' } },
+        attributes: true,
+      },
     });
+
+    // Calculate average rating for each product
+    return products.map(product => ({
+      ...product,
+      average_rating: product.reviews.length > 0
+        ? Number((product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length).toFixed(1))
+        : 0,
+      review_count: product.reviews.length,
+    }));
   }
 
   async search(query: string) {
@@ -59,10 +99,27 @@ export class ProductsService {
   async findOne(id: number) {
     const product = await this.prisma.product.findUnique({
       where: { id },
-      include: { inventory: true },
+      include: {
+        inventory: true,
+        category: true,
+        subcategory: true,
+        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+        reviews: { where: { status: 'APPROVED' }, include: { user: { select: { id: true, full_name: true } } } },
+        attributes: true,
+      },
     });
     if (!product || product.is_deleted) throw new NotFoundException('Product not found');
-    return product;
+    
+    // Calculate average rating
+    const average_rating = product.reviews.length > 0
+      ? Number((product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length).toFixed(1))
+      : 0;
+
+    return {
+      ...product,
+      average_rating,
+      review_count: product.reviews.length,
+    };
   }
 
   async update(id: number, updateProductDto: UpdateProductDto) {

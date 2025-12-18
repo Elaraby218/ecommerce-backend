@@ -6,7 +6,7 @@ import { OrderStatus, ChangedBy, PaymentStatus } from '@prisma/client';
 export class OrdersService {
   constructor(private prisma: PrismaService) {}
 
-  async create(userId: number, addressId: number) {
+  async create(userId: number, addressId: number, couponCode?: string) {
     // 1. Get Cart
     const cart = await this.prisma.cart.findUnique({
       where: { user_id: userId },
@@ -28,13 +28,53 @@ export class OrdersService {
       };
     });
 
-    // 3. Create Order
+    // 3. Validate and Apply Coupon
+    let couponId: number | undefined;
+    let discountAmount = 0;
+
+    if (couponCode) {
+      const coupon = await this.prisma.coupon.findUnique({
+        where: { code: couponCode.toUpperCase() },
+      });
+
+      if (!coupon) throw new BadRequestException('Invalid coupon code');
+      if (!coupon.is_active) throw new BadRequestException('Coupon is not active');
+
+      const now = new Date();
+      if (now < coupon.start_date) throw new BadRequestException('Coupon is not yet valid');
+      if (now > coupon.end_date) throw new BadRequestException('Coupon has expired');
+
+      if (coupon.usage_limit && coupon.used_count >= coupon.usage_limit) {
+        throw new BadRequestException('Coupon usage limit reached');
+      }
+
+      if (coupon.min_order_value && total < Number(coupon.min_order_value)) {
+        throw new BadRequestException(`Minimum order value of ${coupon.min_order_value} required`);
+      }
+
+      // Calculate discount
+      if (coupon.discount_type === 'PERCENTAGE') {
+        discountAmount = (total * Number(coupon.discount_value)) / 100;
+        if (coupon.max_discount && discountAmount > Number(coupon.max_discount)) {
+          discountAmount = Number(coupon.max_discount);
+        }
+      } else {
+        discountAmount = Number(coupon.discount_value);
+      }
+
+      discountAmount = Math.min(discountAmount, total);
+      couponId = coupon.id;
+    }
+
+    // 4. Create Order
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.order.create({
         data: {
           user_id: userId,
           address_id: addressId,
+          coupon_id: couponId,
           total_price: total,
+          discount_amount: discountAmount,
           status_history: {
             create: { status: 'PENDING', changed_by: 'SYSTEM', note: 'Order Created' },
           },
@@ -42,10 +82,10 @@ export class OrdersService {
             create: orderItemsData,
           },
         },
-        include: { items: true },
+        include: { items: true, coupon: true },
       });
 
-      // 4. Decrease Stock
+      // 5. Decrease Stock
       for (const item of cart.items) {
         await tx.inventory.update({
           where: { product_id: item.product_id },
@@ -53,10 +93,21 @@ export class OrdersService {
         });
       }
 
-      // 5. Clear Cart
+      // 6. Increment Coupon Usage
+      if (couponId) {
+        await tx.coupon.update({
+          where: { id: couponId },
+          data: { used_count: { increment: 1 } },
+        });
+      }
+
+      // 7. Clear Cart
       await tx.cartItem.deleteMany({ where: { cart_id: cart.id } });
 
-      return order;
+      return {
+        ...order,
+        final_amount: total - discountAmount,
+      };
     });
   }
 
@@ -79,12 +130,34 @@ export class OrdersService {
 
   // --- Admin ---
 
-  async findAllAdmin(userId?: number) {
-    // Check if filtering by user
-    const where = userId ? { user_id: userId } : {};
+  async findAllAdmin(filters?: {
+    userId?: number;
+    status?: string;
+    paymentStatus?: string;
+    startDate?: string;
+    endDate?: string;
+  }) {
+    const where: any = {};
+
+    // Apply filters
+    if (filters?.userId) {
+      where.user_id = filters.userId;
+    }
+    if (filters?.status) {
+      where.order_status = filters.status;
+    }
+    if (filters?.paymentStatus) {
+      where.payment_status = filters.paymentStatus;
+    }
+    if (filters?.startDate || filters?.endDate) {
+      where.created_at = {};
+      if (filters.startDate) where.created_at.gte = new Date(filters.startDate);
+      if (filters.endDate) where.created_at.lte = new Date(filters.endDate);
+    }
+
     return this.prisma.order.findMany({
       where,
-      include: { user: true, items: true },
+      include: { user: true, items: true, coupon: true },
       orderBy: { created_at: 'desc' },
     });
   }

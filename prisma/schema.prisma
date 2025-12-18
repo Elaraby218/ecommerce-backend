@@ -43,6 +43,7 @@ model User {
   wishlist      Wishlist?
   orders        Order[]
   admin_logs    AdminLog[] // Actions performed by this admin
+  reviews       ProductReview[]
 
   @@map("users")
 }
@@ -144,6 +145,9 @@ model Product {
   cart_items     CartItem[]
   wishlist_items WishlistItem[]
   order_items    OrderItem[]
+  images         ProductImage[]
+  reviews        ProductReview[]
+  attributes     ProductAttribute[]
 
   @@map("products")
 }
@@ -252,14 +256,17 @@ model Order {
   discount_amount Decimal       @default(0) @db.Decimal(10, 2)
   payment_status  PaymentStatus @default(PENDING)
   order_status    OrderStatus   @default(PENDING)
+  coupon_id       Int?
   created_at      DateTime      @default(now())
 
   // Relations
   user           User                 @relation(fields: [user_id], references: [id])
   address        Address              @relation(fields: [address_id], references: [id])
+  coupon         Coupon?              @relation(fields: [coupon_id], references: [id])
   items          OrderItem[]
   status_history OrderStatusHistory[]
   payments       Payment[]
+  shipment       Shipment?
 
   @@map("orders")
 }
@@ -370,3 +377,126 @@ model AdminLog {
 
   @@map("admin_logs")
 }
+
+// --------------------------------------
+// 15. Product Images
+// --------------------------------------
+
+model ProductImage {
+  id            Int      @id @default(autoincrement())
+  product_id    Int
+  url           String
+  alt_text      String?
+  is_primary    Boolean  @default(false)
+  display_order Int      @default(0)
+  created_at    DateTime @default(now())
+
+  // Relations
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@map("product_images")
+}
+
+// --------------------------------------
+// 16. Reviews & Ratings
+// --------------------------------------
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProductReview {
+  id         Int          @id @default(autoincrement())
+  product_id Int
+  user_id    Int
+  rating     Int // 1-5 stars
+  comment    String?
+  status     ReviewStatus @default(PENDING)
+  created_at DateTime     @default(now())
+  updated_at DateTime     @updatedAt
+
+  // Relations
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id])
+
+  @@map("product_reviews")
+}
+
+// --------------------------------------
+// 17. Shipping & Delivery
+// --------------------------------------
+
+enum ShipmentStatus {
+  PENDING
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+}
+
+model Shipment {
+  id              Int            @id @default(autoincrement())
+  order_id        Int            @unique
+  tracking_number String?        @unique
+  carrier         String?
+  status          ShipmentStatus @default(PENDING)
+  shipped_at      DateTime?
+  delivered_at    DateTime?
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+
+  // Relations
+  order Order @relation(fields: [order_id], references: [id])
+
+  @@map("shipments")
+}
+
+// --------------------------------------
+// 18. Coupons & Promotions
+// --------------------------------------
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
+model Coupon {
+  id              Int          @id @default(autoincrement())
+  code            String       @unique
+  discount_type   DiscountType
+  discount_value  Decimal      @db.Decimal(10, 2)
+  min_order_value Decimal?     @db.Decimal(10, 2)
+  max_discount    Decimal?     @db.Decimal(10, 2)
+  usage_limit     Int?
+  used_count      Int          @default(0)
+  start_date      DateTime
+  end_date        DateTime
+  is_active       Boolean      @default(true)
+  created_at      DateTime     @default(now())
+
+  // Relations
+  orders Order[]
+
+  @@map("coupons")
+}
+
+// --------------------------------------
+// 19. Product Attributes (Variants)
+// --------------------------------------
+
+model ProductAttribute {
+  id         Int      @id @default(autoincrement())
+  product_id Int
+  name       String // e.g., "Size", "Color"
+  value      String // e.g., "Large", "Red"
+  created_at DateTime @default(now())
+
+  // Relations
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@map("product_attributes")
+}
+

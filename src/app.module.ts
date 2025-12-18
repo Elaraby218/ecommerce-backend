@@ -15,6 +15,11 @@ import { WishlistModule } from './wishlist/wishlist.module';
 import { ReportsModule } from './reports/reports.module';
 import { AdminLogsModule } from './admin-logs/admin-logs.module';
 import { ProductsModule } from './products/products.module';
+import { ProductImagesModule } from './product-images/product-images.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { ShipmentsModule } from './shipments/shipments.module';
+import { CouponsModule } from './coupons/coupons.module';
+import { ProductAttributesModule } from './product-attributes/product-attributes.module';
 
 @Module({
   imports: [
@@ -34,6 +39,11 @@ import { ProductsModule } from './products/products.module';
     ReportsModule,
     AdminLogsModule,
     ProductsModule,
+    ProductImagesModule,
+    ReviewsModule,
+    ShipmentsModule,
+    CouponsModule,
+    ProductAttributesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

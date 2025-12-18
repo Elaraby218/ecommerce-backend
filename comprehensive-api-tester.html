@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Raw API Tester (14 Groups)</title>
+    <title>Raw API Tester (19 Groups)</title>
     <style>
         body { font-family: monospace; display: flex; height: 100vh; margin: 0; }
         .sidebar { width: 250px; background: #eee; overflow-y: auto; border-right: 1px solid #999; padding: 10px; }
@@ -65,7 +65,7 @@
 </div>
 
 <script>
-    // --- CONFIGURATION: ALL 14 GROUPS ---
+    // --- CONFIGURATION: ALL 19 GROUPS ---
     const API_BASE = 'http://localhost:3000/api';
     
     const GROUPS = [
@@ -86,9 +86,9 @@
             ]
         },
         {
-            name: "3. Users (Admin)",
+            name: "3. User Management",
             endpoints: [
-                { method: "GET", path: "/admin/users", auth: "admin" },
+                { method: "GET", path: "/admin/users", auth: "admin", note: "Search: ?search=john&status=ACTIVE&role=USER&startDate=2024-01-01" },
                 { method: "GET", path: "/admin/users/1", auth: "admin" },
                 { method: "PATCH", path: "/admin/users/1/suspend", auth: "admin", body: {} },
                 { method: "PATCH", path: "/admin/users/1/activate", auth: "admin", body: {} },
@@ -110,10 +110,10 @@
             ]
         },
         {
-            name: "5. Products",
+            name: "5. Product Catalog",
             endpoints: [
-                { method: "GET", path: "/products", auth: "none" },
-                { method: "GET", path: "/products/1", auth: "none" },
+                { method: "GET", path: "/products", auth: "none", note: "Filters: ?category=1&minPrice=100&maxPrice=1000&brand=Apple&status=ACTIVE" },
+                { method: "GET", path: "/products/1", auth: "none", note: "Includes: images, reviews, rating, attributes" },
                 { method: "GET", path: "/products/search?q=phone", auth: "none" },
                 { method: "POST", path: "/admin/products", auth: "admin", body: { 
                     name_en: "iPhone 15", name_ar: "ايفون 15", 
@@ -157,16 +157,16 @@
             ]
         },
         {
-            name: "9. Orders",
+            name: "9. Order Management",
             endpoints: [
-                { method: "POST", path: "/orders", auth: "user", body: { addressId: 1, paymentMethod: "CREDIT_CARD" } },
+                { method: "POST", path: "/orders", auth: "user", body: { addressId: 1, couponCode: "SUMMER2024" } },
                 { method: "GET", path: "/orders", auth: "user" },
                 { method: "GET", path: "/orders/1", auth: "user" },
-                { method: "GET", path: "/admin/orders", auth: "admin" },
+                { method: "GET", path: "/admin/orders", auth: "admin", note: "Filters: ?status=PENDING&paymentStatus=PAID&startDate=2024-01-01" },
                 { method: "GET", path: "/admin/orders/1", auth: "admin" },
                 { method: "PATCH", path: "/admin/orders/1/status", auth: "admin", body: { status: "SHIPPED" } },
                 { method: "POST", path: "/admin/orders/1/note", auth: "admin", body: { note: "Customer called" } },
-                { method: "POST", path: "/admin/orders/1/refund", auth: "admin", body: { amount: 50.00, reason: "Defective" } }
+                { method: "POST", path: "/admin/orders/1/refund", auth: "admin", body: {} }
             ]
         },
         {
@@ -193,18 +193,87 @@
             ]
         },
         {
-            name: "13. Reports",
+            name: "13. Reports & Analytics",
             endpoints: [
+                { method: "GET", path: "/admin/reports/dashboard", auth: "admin", note: "Complete dashboard with revenue, orders, products, users, low stock" },
                 { method: "GET", path: "/admin/reports/sales", auth: "admin" },
                 { method: "GET", path: "/admin/reports/orders", auth: "admin" },
                 { method: "GET", path: "/admin/reports/products", auth: "admin" },
-                { method: "GET", path: "/admin/reports/users", auth: "admin" }
+                { method: "GET", path: "/admin/reports/users", auth: "admin" },
+                { method: "GET", path: "/admin/reports/top-products", auth: "admin", note: "Top 10 selling products" },
+                { method: "GET", path: "/admin/reports/revenue-over-time", auth: "admin", note: "Last 30 days revenue" }
             ]
         },
         {
             name: "14. Admin Logs",
             endpoints: [
                 { method: "GET", path: "/admin/logs", auth: "admin" }
+            ]
+        },
+        {
+            name: "15. Product Images",
+            endpoints: [
+                { method: "GET", path: "/products/1/images", auth: "none" },
+                { method: "POST", path: "/admin/products/1/images", auth: "admin", body: { alt_text: "Product image", is_primary: true, display_order: 0 }, note: "Use multipart/form-data with 'image' field" },
+                { method: "PATCH", path: "/admin/products/images/1", auth: "admin", body: { alt_text: "Updated alt text", is_primary: false } },
+                { method: "PATCH", path: "/admin/products/images/1/primary", auth: "admin", body: {} },
+                { method: "DELETE", path: "/admin/products/images/1", auth: "admin" }
+            ]
+        },
+        {
+            name: "16. Reviews & Ratings",
+            endpoints: [
+                { method: "GET", path: "/products/1/reviews", auth: "none" },
+                { method: "POST", path: "/products/1/reviews", auth: "user", body: { rating: 5, comment: "Excellent product!" } },
+                { method: "GET", path: "/reviews/my", auth: "user" },
+                { method: "PATCH", path: "/reviews/1", auth: "user", body: { rating: 4, comment: "Updated review" } },
+                { method: "DELETE", path: "/reviews/1", auth: "user" },
+                { method: "GET", path: "/admin/reviews?status=PENDING", auth: "admin" },
+                { method: "PATCH", path: "/admin/reviews/1/moderate", auth: "admin", body: { status: "APPROVED" } },
+                { method: "PATCH", path: "/admin/reviews/1/approve", auth: "admin", body: {} },
+                { method: "PATCH", path: "/admin/reviews/1/reject", auth: "admin", body: {} },
+                { method: "DELETE", path: "/admin/reviews/1", auth: "admin" }
+            ]
+        },
+        {
+            name: "17. Shipping & Delivery",
+            endpoints: [
+                { method: "GET", path: "/orders/1/shipment", auth: "user" },
+                { method: "POST", path: "/admin/orders/1/shipment", auth: "admin", body: { carrier: "FedEx", status: "PENDING" } },
+                { method: "PATCH", path: "/admin/shipments/1", auth: "admin", body: { status: "DELIVERED", tracking_number: "TRK-123456" } },
+                { method: "GET", path: "/admin/shipments", auth: "admin" }
+            ]
+        },
+        {
+            name: "18. Coupons & Promotions",
+            endpoints: [
+                { method: "POST", path: "/coupons/validate", auth: "user", body: { code: "SUMMER2024", order_total: 150 } },
+                { method: "GET", path: "/admin/coupons", auth: "admin" },
+                { method: "GET", path: "/admin/coupons/1", auth: "admin" },
+                { method: "POST", path: "/admin/coupons", auth: "admin", body: { 
+                    code: "SUMMER2024", 
+                    discount_type: "PERCENTAGE", 
+                    discount_value: 20,
+                    min_order_value: 50,
+                    max_discount: 100,
+                    start_date: "2024-06-01T00:00:00Z",
+                    end_date: "2024-08-31T23:59:59Z",
+                    is_active: true
+                }},
+                { method: "PATCH", path: "/admin/coupons/1", auth: "admin", body: { discount_value: 25, is_active: true } },
+                { method: "DELETE", path: "/admin/coupons/1", auth: "admin" },
+                { method: "GET", path: "/admin/coupons/1/usage", auth: "admin" }
+            ]
+        },
+        {
+            name: "19. Product Attributes",
+            endpoints: [
+                { method: "GET", path: "/products/1/attributes", auth: "none" },
+                { method: "GET", path: "/attributes/names", auth: "none" },
+                { method: "GET", path: "/attributes/values?name=Size", auth: "none" },
+                { method: "POST", path: "/admin/products/1/attributes", auth: "admin", body: { name: "Size", value: "Large" } },
+                { method: "PATCH", path: "/admin/products/attributes/1", auth: "admin", body: { name: "Color", value: "Blue" } },
+                { method: "DELETE", path: "/admin/products/attributes/1", auth: "admin" }
             ]
         }
     ];

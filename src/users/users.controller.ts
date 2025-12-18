@@ -15,20 +15,32 @@ export class UsersController {
 
   @Get()
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'List all users' })
+  @ApiOperation({ summary: 'List all users with filters' })
   @ApiQuery({ name: 'search', required: false })
   @ApiQuery({ name: 'status', enum: AccountStatus, required: false })
+  @ApiQuery({ name: 'role', enum: Role, required: false })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
   async findAll(
     @Query('search') search?: string,
     @Query('status') status?: AccountStatus,
+    @Query('role') role?: Role,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
     const where: any = {};
     if (status) where.account_status = status;
+    if (role) where.role = role;
     if (search) {
       where.OR = [
         { email: { contains: search, mode: 'insensitive' } },
         { full_name: { contains: search, mode: 'insensitive' } },
       ];
+    }
+    if (startDate || endDate) {
+      where.created_at = {};
+      if (startDate) where.created_at.gte = new Date(startDate);
+      if (endDate) where.created_at.lte = new Date(endDate);
     }
     return this.usersService.findAll({ where });
   }

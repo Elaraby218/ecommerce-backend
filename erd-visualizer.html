@@ -2,133 +2,287 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>ERD Visualizer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-commerce Database ERD</title>
     <script type="module">
       import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-      mermaid.initialize({ startOnLoad: true, theme: 'default' });
+      mermaid.initialize({ 
+        startOnLoad: true, 
+        theme: 'default'
+      });
     </script>
     <style>
-        body { font-family: sans-serif; text-align: center; padding: 20px; }
-        h1 { margin-bottom: 20px; }
-        .diagram-container { border: 1px solid #ccc; padding: 20px; border-radius: 8px; overflow: auto; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: Arial, sans-serif;
+            background: #f5f7fa;
+            padding: 30px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 40px;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 2em;
+            font-weight: 600;
+        }
+        .diagram-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            padding: 20px 0;
+        }
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            min-height: 600px;
+        }
     </style>
 </head>
 <body>
-    <h1>E-commerce V2 - Database Schema (ERD)</h1>
-    <div class="mermaid">
-    erDiagram
-        %% USERS
-        User {
-            int id PK
-            string email
-            string role "ADMIN|USER"
-            string status "ACTIVE|SUSPENDED"
-        }
-        Address {
-            int id PK
-            int user_id FK
-            string city
-            string street
-        }
-        User ||--o{ Address : "has"
-        User ||--o{ Order : "places"
-        User ||--o| Cart : "owns"
-        User ||--o| Wishlist : "owns"
-
-        %% CATALOG
-        Category {
-            int id PK
-            string name_en
-        }
-        Subcategory {
-            int id PK
-            int category_id FK
-            string name_en
-        }
-        Product {
-            int id PK
-            string sku
-            string name_en
-            decimal price
-            int category_id FK
-            int subcategory_id FK
-        }
-        Category ||--o{ Subcategory : "has"
-        Category ||--o{ Product : "contains"
-        Subcategory ||--o{ Product : "contains"
-
-        %% INVENTORY
-        Inventory {
-            int id PK
-            int product_id FK
-            int stock
-        }
-        Product ||--o| Inventory : "has_stock"
-
-        %% CART
-        Cart {
-            int id PK
-            int user_id FK
-        }
-        CartItem {
-            int id PK
-            int cart_id FK
-            int product_id FK
-            int qty
-        }
-        Cart ||--o{ CartItem : "contains"
-        Product ||--o{ CartItem : "in_cart"
-
-        %% WISHLIST
-        Wishlist {
-            int id PK
-            int user_id FK
-        }
-        WishlistItem {
-            int id PK
-            int wishlist_id FK
-            int product_id FK
-        }
-        Wishlist ||--o{ WishlistItem : "contains"
-        Product ||--o{ WishlistItem : "in_wishlist"
-
-        %% ORDERS
-        Order {
-            int id PK
-            int user_id FK
-            decimal total
-            string status
-        }
-        OrderItem {
-            int id PK
-            int order_id FK
-            int product_id FK
-            int qty
-        }
-        Order ||--o{ OrderItem : "contains"
-        Product ||--o{ OrderItem : "in_order"
-        
-        %% PAYMENTS
-        Payment {
-            int id PK
-            int order_id FK
-            decimal amount
-        }
-        Order ||--o{ Payment : "has"
-
-        %% LOGS
-        AdminLog {
-            int id PK
-            int admin_id FK
-            string action
-        }
-        User ||--o{ AdminLog : "logs"
-
-        %% CONTENT
-        HomepageAnnouncement {
-            int id PK
-            string message
-        }
+    <div class="container">
+        <h1>E-commerce Database Schema (ERD)</h1>
+        <div class="diagram-wrapper">
+            <div class="mermaid">
+erDiagram
+    USER {
+        int id PK
+        string email
+        string full_name
+        string password_hash
+        string role
+        string account_status
+        boolean email_verified
+        datetime created_at
+    }
+    
+    ADDRESS {
+        int id PK
+        int user_id FK
+        string country
+        string city
+        string street
+        string building
+        string postal_code
+        boolean is_default
+    }
+    
+    CATEGORY {
+        int id PK
+        string name_en
+        string name_ar
+        string description_en
+        string description_ar
+        string image_url
+        int display_order
+        string status
+    }
+    
+    SUBCATEGORY {
+        int id PK
+        int category_id FK
+        string name_en
+        string name_ar
+        string status
+    }
+    
+    PRODUCT {
+        int id PK
+        string sku
+        string name_en
+        string name_ar
+        decimal price
+        decimal discount_price
+        string brand
+        int category_id FK
+        int subcategory_id FK
+        string status
+        boolean is_deleted
+    }
+    
+    INVENTORY {
+        int id PK
+        int product_id FK
+        int stock_quantity
+        int min_stock_threshold
+    }
+    
+    PRODUCT_IMAGE {
+        int id PK
+        int product_id FK
+        string url
+        string alt_text
+        boolean is_primary
+        int display_order
+    }
+    
+    PRODUCT_REVIEW {
+        int id PK
+        int product_id FK
+        int user_id FK
+        int rating
+        string comment
+        string status
+        datetime created_at
+    }
+    
+    PRODUCT_ATTRIBUTE {
+        int id PK
+        int product_id FK
+        string name
+        string value
+    }
+    
+    CART {
+        int id PK
+        int user_id FK
+    }
+    
+    CART_ITEM {
+        int id PK
+        int cart_id FK
+        int product_id FK
+        int quantity
+        decimal price_snapshot
+    }
+    
+    WISHLIST {
+        int id PK
+        int user_id FK
+    }
+    
+    WISHLIST_ITEM {
+        int id PK
+        int wishlist_id FK
+        int product_id FK
+    }
+    
+    ORDER {
+        int id PK
+        int user_id FK
+        int address_id FK
+        int coupon_id FK
+        decimal total_price
+        decimal discount_amount
+        string payment_status
+        string order_status
+        datetime created_at
+    }
+    
+    ORDER_ITEM {
+        int id PK
+        int order_id FK
+        int product_id FK
+        int quantity
+        decimal price_at_purchase
+    }
+    
+    ORDER_STATUS_HISTORY {
+        int id PK
+        int order_id FK
+        string status
+        string changed_by
+        string note
+        datetime changed_at
+    }
+    
+    SHIPMENT {
+        int id PK
+        int order_id FK
+        string tracking_number
+        string carrier
+        string status
+        datetime shipped_at
+        datetime delivered_at
+    }
+    
+    PAYMENT {
+        int id PK
+        int order_id FK
+        string payment_method
+        decimal amount
+        string currency
+        string status
+        string transaction_reference
+    }
+    
+    COUPON {
+        int id PK
+        string code
+        string discount_type
+        decimal discount_value
+        decimal min_order_value
+        decimal max_discount
+        int usage_limit
+        int used_count
+        datetime start_date
+        datetime end_date
+        boolean is_active
+    }
+    
+    HOMEPAGE_ANNOUNCEMENT {
+        int id PK
+        string message_en
+        string message_ar
+        boolean is_active
+    }
+    
+    HOMEPAGE_SECTION {
+        int id PK
+        string title_en
+        string title_ar
+        string image_url
+        string link
+        int display_order
+        boolean is_visible
+    }
+    
+    ADMIN_LOG {
+        int id PK
+        int admin_id FK
+        string action
+        string target_table
+        string target_id
+        datetime created_at
+    }
+    
+    USER ||--o{ ADDRESS : "has"
+    USER ||--o| CART : "owns"
+    USER ||--o| WISHLIST : "owns"
+    USER ||--o{ ORDER : "places"
+    USER ||--o{ PRODUCT_REVIEW : "writes"
+    USER ||--o{ ADMIN_LOG : "logs"
+    
+    CATEGORY ||--o{ SUBCATEGORY : "contains"
+    CATEGORY ||--o{ PRODUCT : "categorizes"
+    SUBCATEGORY ||--o{ PRODUCT : "categorizes"
+    
+    PRODUCT ||--o| INVENTORY : "tracks"
+    PRODUCT ||--o{ PRODUCT_IMAGE : "displays"
+    PRODUCT ||--o{ PRODUCT_REVIEW : "receives"
+    PRODUCT ||--o{ PRODUCT_ATTRIBUTE : "describes"
+    PRODUCT ||--o{ CART_ITEM : "in"
+    PRODUCT ||--o{ WISHLIST_ITEM : "in"
+    PRODUCT ||--o{ ORDER_ITEM : "in"
+    
+    CART ||--o{ CART_ITEM : "contains"
+    WISHLIST ||--o{ WISHLIST_ITEM : "contains"
+    
+    ORDER ||--o{ ORDER_ITEM : "includes"
+    ORDER ||--o{ ORDER_STATUS_HISTORY : "tracks"
+    ORDER ||--o{ PAYMENT : "paid_via"
+    ORDER ||--o| SHIPMENT : "ships_via"
+    ORDER }o--o| COUPON : "applies"
+    ADDRESS ||--o{ ORDER : "ships_to"
+            </div>
+        </div>
     </div>
 </body>
 </html>

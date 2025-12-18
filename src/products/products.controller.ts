@@ -16,9 +16,26 @@ export class ProductsController {
   // --- Public Endpoints ---
 
   @Get('products')
-  @ApiOperation({ summary: 'Get all products' })
-  findAll() {
-    return this.productsService.findAllPublic();
+  @ApiOperation({ summary: 'Get all products with optional filters' })
+  @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'minPrice', required: false })
+  @ApiQuery({ name: 'maxPrice', required: false })
+  @ApiQuery({ name: 'brand', required: false })
+  @ApiQuery({ name: 'status', required: false })
+  findAll(
+    @Query('category') category?: string,
+    @Query('minPrice') minPrice?: string,
+    @Query('maxPrice') maxPrice?: string,
+    @Query('brand') brand?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.productsService.findAllPublic({
+      category: category ? parseInt(category) : undefined,
+      minPrice: minPrice ? parseFloat(minPrice) : undefined,
+      maxPrice: maxPrice ? parseFloat(maxPrice) : undefined,
+      brand,
+      status,
+    });
   }
 
   @Get('products/search')

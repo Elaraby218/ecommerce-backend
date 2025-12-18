@@ -14,9 +14,9 @@ async function bootstrap() {
 
   // 2. Swagger Configuration
   const config = new DocumentBuilder()
-    .setTitle('E-commerce Backend')
-    .setDescription('Admin & User APIs')
-    .setVersion('1.0')
+    .setTitle('E-commerce Backend API')
+    .setDescription('Complete E-commerce API with 19 endpoint groups: Auth, Users, Categories, Products, Inventory, Cart, Wishlist, Orders, Payments, Content, Reports, Admin Logs, Product Images, Reviews, Shipments, Coupons, and Product Attributes')
+    .setVersion('2.0')
     .addBearerAuth(
       {
         type: 'http',
