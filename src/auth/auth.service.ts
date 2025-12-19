@@ -17,7 +17,9 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (user && (await bcrypt.compare(pass, user.password_hash))) {
       // Check if suspended
-      if (user.account_status === 'SUSPENDED') return null;
+      if (user.account_status === 'SUSPENDED') {
+        throw new UnauthorizedException('Account is suspended. Please contact support.');
+      }
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { password_hash, ...result } = user;
