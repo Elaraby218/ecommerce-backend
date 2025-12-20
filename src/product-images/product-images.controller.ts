@@ -8,13 +8,11 @@ import {
   Body,
   UseGuards,
   ParseIntPipe,
-  UseInterceptors,
-  UploadedFile,
   BadRequestException,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { ProductImagesService } from './product-images.service';
 import { UploadImageDto } from './dto/upload-image.dto';
 import { UpdateImageDto } from './dto/update-image.dto';
@@ -39,43 +37,41 @@ export class ProductImagesController {
 
   // --- Admin Endpoints ---
 
-  @Post('admin/products/:productId/images')
+  @Post('admin/products/:productId/images/presign')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
-  @UseInterceptors(FileInterceptor('image'))
-  @ApiOperation({ summary: 'Upload product image' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        image: { type: 'string', format: 'binary' },
-        alt_text: { type: 'string' },
-        is_primary: { type: 'boolean' },
-        display_order: { type: 'number' },
-      },
-    },
-  })
-  async uploadImage(
+  @ApiOperation({ summary: 'Get presigned URL to upload product image' })
+  async presignUpload(
     @Param('productId', ParseIntPipe) productId: number,
-    @UploadedFile() file: Express.Multer.File,
-    @Body() dto: UploadImageDto,
+    @Body() body: { filename: string; mime: string },
   ) {
-    if (!file) throw new BadRequestException('Image file is required');
-
-    // Validate file type
+    const { filename, mime } = body;
+    if (!filename || !mime) throw new BadRequestException('filename and mime are required');
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedMimes.includes(file.mimetype)) {
-      throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
-    }
+    if (!allowedMimes.includes(mime)) throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
+    return this.productImagesService.getUploadPresign(productId, filename, mime);
+  }
 
-    // Validate file size (5MB max)
-    if (file.size > 5 * 1024 * 1024) {
-      throw new BadRequestException('Image size must be less than 5MB');
-    }
+  @Post('admin/products/:productId/images/complete')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Complete product image upload (provide key/metadata)' })
+  async completeUpload(
+    @Param('productId', ParseIntPipe) productId: number,
+    @Body() body: { key: string; filename: string; mime: string; size: number; alt_text?: string; is_primary?: boolean; display_order?: number },
+  ) {
+    return this.productImagesService.completeImageUpload(productId, body as any);
+  }
 
-    return this.productImagesService.uploadImage(productId, file, dto);
+  @Get('products/images/:imageId/raw')
+  @ApiOperation({ summary: 'Get product image binary' })
+  async getImage(@Param('imageId', ParseIntPipe) imageId: number, @Res() res) {
+    const img = await this.productImagesService.getImage(imageId);
+    if ((img as any).redirectUrl) return res.redirect((img as any).redirectUrl);
+    res.setHeader('Content-Type', img.mime);
+    res.send(img.buffer);
   }
 
   @Patch('admin/products/images/:imageId')

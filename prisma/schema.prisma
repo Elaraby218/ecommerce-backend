@@ -1,5 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
   provider = "prisma-client-js"
@@ -94,6 +92,11 @@ model Category {
   subcategories Subcategory[]
   products      Product[]
 
+  // Image metadata stored (object storage key in `image_url`)
+  image_mime    String?
+  image_filename String?
+  image_size    Int?
+
   @@map("categories")
 }
 
@@ -108,6 +111,12 @@ model Subcategory {
   // Relations
   category Category  @relation(fields: [category_id], references: [id])
   products Product[]
+
+  // Optional image metadata (stored as object storage key in `image_url`)
+  image_url     String?
+  image_mime    String?
+  image_filename String?
+  image_size    Int?
 
   @@map("subcategories")
 }
@@ -394,6 +403,11 @@ model ProductImage {
   // Relations
   product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
 
+  // Optional image metadata (stored as object storage key in `url`)
+  image_mime    String?
+  image_filename String?
+  image_size    Int?
+
   @@map("product_images")
 }
 
@@ -490,8 +504,8 @@ model Coupon {
 model ProductAttribute {
   id         Int      @id @default(autoincrement())
   product_id Int
-  name       String // e.g., "Size", "Color"
-  value      String // e.g., "Large", "Red"
+  name       String 
+  value      String 
   created_at DateTime @default(now())
 
   // Relations

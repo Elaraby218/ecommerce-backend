@@ -1,5 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, ParseIntPipe, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, ParseIntPipe, BadRequestException, Res, HttpCode } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { CreateSubcategoryDto } from './dto/create-category.dto'; // Assuming exported from same file or adjusting import
@@ -70,6 +69,34 @@ export class CategoriesController {
     return this.categoriesService.createSubcategory(createSubcategoryDto);
   }
 
+  @Post('admin/subcategories/:subcategoryId/image')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get presigned URL to upload subcategory image' })
+  async presignUploadSubcategory(
+    @Param('subcategoryId', ParseIntPipe) subcategoryId: number,
+    @Body() body: { filename: string; mime: string },
+  ) {
+    const { filename, mime } = body;
+    if (!filename || !mime) throw new BadRequestException('filename and mime are required');
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(mime)) throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
+    return this.categoriesService.getUploadPresignSubcategory(subcategoryId, filename, mime);
+  }
+
+  @Post('admin/subcategories/:subcategoryId/image/complete')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Complete subcategory image upload (provide key/metadata)' })
+  async completeUploadSubcategory(
+    @Param('subcategoryId', ParseIntPipe) subcategoryId: number,
+    @Body() body: { key: string; filename: string; mime: string; size: number },
+  ) {
+    return this.categoriesService.completeSubcategoryImageUpload(subcategoryId, body);
+  }
+
   @Patch('admin/subcategories/:subcategoryId')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
@@ -96,22 +123,49 @@ export class CategoriesController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
-  @UseInterceptors(FileInterceptor('image'))
-  @ApiOperation({ summary: 'Upload Category Image' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        image: { type: 'string', format: 'binary' },
-      },
-    },
-  })
-  async uploadImage(
+  @ApiOperation({ summary: 'Get presigned URL to upload category image' })
+  @HttpCode(200)
+  async presignUpload(
     @Param('categoryId', ParseIntPipe) categoryId: number,
-    @UploadedFile() file: Express.Multer.File,
+    @Body() body: { filename: string; mime: string },
   ) {
-    if (!file) throw new BadRequestException('Image file is required');
-    return this.categoriesService.uploadImage(categoryId, file);
+    const { filename, mime } = body;
+    if (!filename || !mime) throw new BadRequestException('filename and mime are required');
+    // validate mime
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(mime)) throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
+    return this.categoriesService.getUploadPresign(categoryId, filename, mime);
+  }
+
+  @Post('admin/categories/:categoryId/image/complete')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Complete category image upload (provide key/metadata)' })
+  async completeUpload(
+    @Param('categoryId', ParseIntPipe) categoryId: number,
+    @Body() body: { key: string; filename: string; mime: string; size: number },
+  ) {
+    return this.categoriesService.completeImageUpload(categoryId, body);
+  }
+
+  @Get('categories/:categoryId/image')
+  @ApiOperation({ summary: 'Get Category Image' })
+  async getImage(@Param('categoryId', ParseIntPipe) categoryId: number, @Res() res) {
+    const img = await this.categoriesService.getImage(categoryId);
+    if ((img as any).redirectUrl) {
+      return res.redirect((img as any).redirectUrl);
+    }
+    res.setHeader('Content-Type', img.mime);
+    res.send(img.buffer);
+  }
+
+  @Get('subcategories/:subcategoryId/image')
+  @ApiOperation({ summary: 'Get Subcategory Image' })
+  async getSubcategoryImage(@Param('subcategoryId', ParseIntPipe) subcategoryId: number, @Res() res) {
+    const img = await this.categoriesService.getSubcategoryImage(subcategoryId);
+    if ((img as any).redirectUrl) return res.redirect((img as any).redirectUrl);
+    res.setHeader('Content-Type', img.mime);
+    res.send(img.buffer);
   }
 }

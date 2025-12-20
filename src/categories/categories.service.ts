@@ -1,16 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto, CreateSubcategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import sharp from 'sharp';
+import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class CategoriesService {
   private readonly uploadDir = path.join(process.cwd(), 'uploads', 'categories');
 
-  constructor(private prisma: PrismaService) {
+  constructor(private prisma: PrismaService, private s3: S3Service) {
     this.ensureUploadDir();
   }
 
@@ -37,7 +37,7 @@ export class CategoriesService {
 
   // Used by Public Controller
   async findAll() {
-    return this.prisma.category.findMany({
+    const categories = await this.prisma.category.findMany({
       where: { status: 'VISIBLE' },
       include: {
         subcategories: {
@@ -46,12 +46,32 @@ export class CategoriesService {
       },
       orderBy: { display_order: 'asc' },
     });
+
+    return categories.map(cat => ({
+      ...cat,
+      image_url: cat.image_url && !cat.image_url.startsWith('/uploads/') 
+        ? this.s3.getPublicUrl(cat.image_url) 
+        : cat.image_url,
+      subcategories: cat.subcategories.map(sub => ({
+        ...sub,
+        image_url: sub.image_url && !sub.image_url.startsWith('/uploads/')
+          ? this.s3.getPublicUrl(sub.image_url)
+          : sub.image_url
+      }))
+    }));
   }
 
   async findSubcategories(categoryId: number) {
-      return this.prisma.subcategory.findMany({
-          where: { category_id: categoryId, status: 'VISIBLE' }
-      });
+    const subs = await this.prisma.subcategory.findMany({
+      where: { category_id: categoryId, status: 'VISIBLE' }
+    });
+    
+    return subs.map(sub => ({
+      ...sub,
+      image_url: sub.image_url && !sub.image_url.startsWith('/uploads/')
+        ? this.s3.getPublicUrl(sub.image_url)
+        : sub.image_url
+    }));
   }
 
   async findAllAdmin() {
@@ -77,38 +97,143 @@ export class CategoriesService {
     });
   }
 
-  async uploadImage(id: number, file: Express.Multer.File) {
+  // For object-storage flow we provide presign in controller and a complete handler
+  async getUploadPresign(id: number, filename: string, mime: string) {
     const category = await this.prisma.category.findUnique({ where: { id } });
     if (!category) throw new NotFoundException('Category not found');
 
-    // Generate unique filename
-    const filename = `${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`;
-    const filepath = path.join(this.uploadDir, filename);
+    const key = `categories/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
+    const url = await this.s3.getPresignedPut(key, mime, 300);
+    return { uploadUrl: url, key, expiresIn: 300 };
+  }
 
-    // Optimize and save image
-    await sharp(file.buffer)
-      .resize(800, 800, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 80 })
-      .toFile(filepath);
+  async completeImageUpload(id: number, payload: { key: string; filename: string; mime: string; size: number }) {
+    const category = await this.prisma.category.findUnique({ where: { id } });
+    if (!category) throw new NotFoundException('Category not found');
 
-    // If there was an old image, delete it
-    if (category.image_url && category.image_url.startsWith('/uploads/categories/')) {
-      const oldPath = path.join(process.cwd(), category.image_url);
+    // Delete previous object if it was stored in object storage (assume image_url stores key)
+    if (category.image_url && !category.image_url.startsWith('/uploads/')) {
       try {
-        await fs.unlink(oldPath);
+        await this.s3.deleteObject(category.image_url);
       } catch (err) {
-        console.error('Failed to delete old category image:', err);
+        console.error('Failed to delete old object:', err);
       }
     }
 
-    const url = `/uploads/categories/${filename}`;
+    // Save metadata in DB; `image_url` will store the object key
     return this.prisma.category.update({
       where: { id },
-      data: { image_url: url },
+      data: {
+        image_url: payload.key,
+        image_mime: payload.mime,
+        image_filename: payload.filename,
+        image_size: payload.size,
+      },
     });
   }
 
+  async getImage(id: number) {
+    const category = await this.prisma.category.findUnique({ where: { id } });
+    if (!category) throw new NotFoundException('Category not found');
+
+    // If image_url is an object storage key, prefer direct public URL or presigned
+    if (category.image_url && !category.image_url.startsWith('/uploads/')) {
+      const publicUrl = this.s3.getPublicUrl(category.image_url);
+      if (publicUrl) return { redirectUrl: publicUrl };
+      
+      const presigned = await this.s3.getPresignedGet(category.image_url, 3600);
+      return { redirectUrl: presigned };
+    }
+
+    // Fallback: local file
+    if (category.image_url) {
+      const relative = category.image_url.replace(/^\/+/, '');
+      const filepath = path.join(process.cwd(), relative);
+      try {
+        const buf = await fs.readFile(filepath);
+        const mime = category.image_mime ?? 'image/jpeg';
+        return { buffer: buf, mime };
+      } catch (err) {
+        throw new NotFoundException('Image file not found');
+      }
+    }
+
+    throw new NotFoundException('No image for category');
+  }
+
+  async getUploadPresignSubcategory(id: number, filename: string, mime: string) {
+    const sub = await this.prisma.subcategory.findUnique({ where: { id } });
+    if (!sub) throw new NotFoundException('Subcategory not found');
+    const key = `subcategories/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
+    const url = await this.s3.getPresignedPut(key, mime, 300);
+    return { uploadUrl: url, key, expiresIn: 300 };
+  }
+
+  async completeSubcategoryImageUpload(id: number, payload: { key: string; filename: string; mime: string; size: number }) {
+    const sub = await this.prisma.subcategory.findUnique({ where: { id } });
+    if (!sub) throw new NotFoundException('Subcategory not found');
+
+    if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
+      try {
+        await this.s3.deleteObject(sub.image_url);
+      } catch (err) {
+        console.error('Failed to delete old object:', err);
+      }
+    }
+
+    return this.prisma.subcategory.update({
+      where: { id },
+      data: {
+        image_url: payload.key,
+        image_mime: payload.mime,
+        image_filename: payload.filename,
+        image_size: payload.size,
+      },
+    });
+  }
+
+  async getSubcategoryImage(id: number) {
+    const sub = await this.prisma.subcategory.findUnique({ where: { id } });
+    if (!sub) throw new NotFoundException('Subcategory not found');
+    
+    if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
+      const publicUrl = this.s3.getPublicUrl(sub.image_url);
+      if (publicUrl) return { redirectUrl: publicUrl };
+
+      const presigned = await this.s3.getPresignedGet(sub.image_url, 3600);
+      return { redirectUrl: presigned };
+    }
+    
+    if (sub.image_url) {
+      const relative = sub.image_url.replace(/^\/+/, '');
+      const filepath = path.join(process.cwd(), relative);
+      try {
+        const buf = await fs.readFile(filepath);
+        const mime = sub.image_mime ?? 'image/jpeg';
+        return { buffer: buf, mime };
+      } catch (err) {
+        throw new NotFoundException('Image file not found');
+      }
+    }
+    throw new NotFoundException('No image for subcategory');
+  }
+
   async remove(id: number) {
+    const category = await this.prisma.category.findUnique({ where: { id } });
+    if (!category) throw new NotFoundException('Category not found');
+
+    const subcategoryCount = await this.prisma.subcategory.count({ where: { category_id: id } });
+    const productCount = await this.prisma.product.count({ where: { category_id: id } });
+
+    if (subcategoryCount > 0 || productCount > 0) {
+      const parts: string[] = [];
+      if (subcategoryCount > 0) parts.push(`${subcategoryCount} subcategory(ies)`);
+      if (productCount > 0) parts.push(`${productCount} product(s)`);
+      throw new BadRequestException(
+        `Cannot delete category: ${parts.join(' and ')} still reference this category. Reassign or remove them first.`,
+      );
+    }
+
     return this.prisma.category.delete({ where: { id } });
   }
 
@@ -120,6 +245,17 @@ export class CategoriesService {
   }
 
   async removeSubcategory(id: number) {
+    const subcategory = await this.prisma.subcategory.findUnique({ where: { id } });
+    if (!subcategory) throw new NotFoundException('Subcategory not found');
+
+    // Prevent deleting a subcategory that is still referenced by products
+    const referencingProducts = await this.prisma.product.count({ where: { subcategory_id: id } });
+    if (referencingProducts > 0) {
+      throw new BadRequestException(
+        `Cannot delete subcategory: ${referencingProducts} product(s) still reference this subcategory. Reassign or remove those products first.`,
+      );
+    }
+
     return this.prisma.subcategory.delete({ where: { id } });
   }
 }
