@@ -29,6 +29,16 @@ export class CategoriesController {
   }
 
   // --- Admin Endpoints ---
+  
+  @Get('admin/categories')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get all categories for Admin (includes hidden)' })
+  findAllAdmin() {
+    return this.categoriesService.findAllAdmin();
+  }
+
 
   @Post('admin/categories')
   @ApiBearerAuth()
