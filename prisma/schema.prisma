@@ -113,7 +113,6 @@ model Subcategory {
   products Product[]
 
   // Optional image metadata (stored as object storage key in `image_url`)
-  image_url     String?
   image_mime    String?
   image_filename String?
   image_size    Int?

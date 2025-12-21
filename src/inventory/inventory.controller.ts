@@ -6,7 +6,7 @@ import { Role } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 
-@ApiTags('6. Inventory Management (Admin Only)')
+@ApiTags('06. Inventory Management (Admin Only)')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'), RolesGuard)
 @Controller('admin/inventory')

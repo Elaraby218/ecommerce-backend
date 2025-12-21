@@ -8,7 +8,7 @@ import { Role, ProductStatus } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 
-@ApiTags('5. Product Management')
+@ApiTags('05. Product Management')
 @Controller()
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}

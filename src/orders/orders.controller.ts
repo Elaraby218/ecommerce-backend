@@ -6,7 +6,7 @@ import { Role, OrderStatus } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody, ApiQuery } from '@nestjs/swagger';
 
-@ApiTags('9. Orders')
+@ApiTags('09. Orders')
 @Controller()
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}

@@ -4,7 +4,7 @@ import { LoginDto } from './dto/login.dto';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 
-@ApiTags('2. Admin Authentication')
+@ApiTags('02. Admin Authentication')
 @Controller('admin/auth')
 export class AdminAuthController {
   constructor(private authService: AuthService) {}

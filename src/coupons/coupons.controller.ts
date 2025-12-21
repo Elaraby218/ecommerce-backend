@@ -20,7 +20,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 
-@ApiTags('18. Coupons & Promotions')
+@ApiTags('17. Coupons & Promotions')
 @Controller()
 export class CouponsController {
   constructor(private readonly couponsService: CouponsService) {}

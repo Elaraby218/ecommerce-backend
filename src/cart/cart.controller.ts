@@ -3,7 +3,7 @@ import { CartService } from './cart.service';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 
-@ApiTags('7. Cart Management')
+@ApiTags('07. Cart Management')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'))
 @Controller('cart')

@@ -20,7 +20,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 
-@ApiTags('19. Product Attributes')
+@ApiTags('18. Product Attributes')
 @Controller()
 export class ProductAttributesController {
   constructor(

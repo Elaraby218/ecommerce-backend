@@ -8,7 +8,7 @@ import { Role } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 
-@ApiTags('12. Homepage & Content')
+@ApiTags('11. Homepage & Content')
 @Controller()
 export class ContentController {
   constructor(private readonly contentService: ContentService) {}

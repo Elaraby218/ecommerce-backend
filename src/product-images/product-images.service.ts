@@ -58,15 +58,10 @@ export class ProductImagesService {
   async getImage(imageId: number) {
     const image = await this.prisma.productImage.findUnique({ where: { id: imageId } });
     if (!image) throw new NotFoundException('Image not found');
-
     if (image.url && !image.url.startsWith('/uploads/')) {
-      const publicUrl = this.s3.getPublicUrl(image.url);
-      if (publicUrl) return { redirectUrl: publicUrl };
-
-      const presigned = await this.s3.getPresignedGet(image.url, 3600);
+      const presigned = await this.s3.getPresignedGet(image.url, 300);
       return { redirectUrl: presigned };
     }
-
     if (image.url) {
       const relative = image.url.replace(/^\/+/, '');
       const filepath = path.join(process.cwd(), relative);
@@ -82,17 +77,10 @@ export class ProductImagesService {
   }
 
   async getProductImages(productId: number) {
-    const images = await this.prisma.productImage.findMany({
+    return this.prisma.productImage.findMany({
       where: { product_id: productId },
       orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
     });
-
-    return images.map(img => ({
-      ...img,
-      url: img.url && !img.url.startsWith('/uploads/') 
-        ? this.s3.getPublicUrl(img.url) 
-        : img.url
-    }));
   }
 
   async updateImage(imageId: number, dto: UpdateImageDto) {

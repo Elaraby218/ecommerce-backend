@@ -37,7 +37,7 @@ export class CategoriesService {
 
   // Used by Public Controller
   async findAll() {
-    const categories = await this.prisma.category.findMany({
+    return this.prisma.category.findMany({
       where: { status: 'VISIBLE' },
       include: {
         subcategories: {
@@ -46,32 +46,12 @@ export class CategoriesService {
       },
       orderBy: { display_order: 'asc' },
     });
-
-    return categories.map(cat => ({
-      ...cat,
-      image_url: cat.image_url && !cat.image_url.startsWith('/uploads/') 
-        ? this.s3.getPublicUrl(cat.image_url) 
-        : cat.image_url,
-      subcategories: cat.subcategories.map(sub => ({
-        ...sub,
-        image_url: sub.image_url && !sub.image_url.startsWith('/uploads/')
-          ? this.s3.getPublicUrl(sub.image_url)
-          : sub.image_url
-      }))
-    }));
   }
 
   async findSubcategories(categoryId: number) {
-    const subs = await this.prisma.subcategory.findMany({
-      where: { category_id: categoryId, status: 'VISIBLE' }
-    });
-    
-    return subs.map(sub => ({
-      ...sub,
-      image_url: sub.image_url && !sub.image_url.startsWith('/uploads/')
-        ? this.s3.getPublicUrl(sub.image_url)
-        : sub.image_url
-    }));
+      return this.prisma.subcategory.findMany({
+          where: { category_id: categoryId, status: 'VISIBLE' }
+      });
   }
 
   async findAllAdmin() {
@@ -136,12 +116,9 @@ export class CategoriesService {
     const category = await this.prisma.category.findUnique({ where: { id } });
     if (!category) throw new NotFoundException('Category not found');
 
-    // If image_url is an object storage key, prefer direct public URL or presigned
+    // If image_url is an object storage key, return a presigned GET URL
     if (category.image_url && !category.image_url.startsWith('/uploads/')) {
-      const publicUrl = this.s3.getPublicUrl(category.image_url);
-      if (publicUrl) return { redirectUrl: publicUrl };
-      
-      const presigned = await this.s3.getPresignedGet(category.image_url, 3600);
+      const presigned = await this.s3.getPresignedGet(category.image_url, 300);
       return { redirectUrl: presigned };
     }
 
@@ -195,15 +172,10 @@ export class CategoriesService {
   async getSubcategoryImage(id: number) {
     const sub = await this.prisma.subcategory.findUnique({ where: { id } });
     if (!sub) throw new NotFoundException('Subcategory not found');
-    
     if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
-      const publicUrl = this.s3.getPublicUrl(sub.image_url);
-      if (publicUrl) return { redirectUrl: publicUrl };
-
-      const presigned = await this.s3.getPresignedGet(sub.image_url, 3600);
+      const presigned = await this.s3.getPresignedGet(sub.image_url, 300);
       return { redirectUrl: presigned };
     }
-    
     if (sub.image_url) {
       const relative = sub.image_url.replace(/^\/+/, '');
       const filepath = path.join(process.cwd(), relative);

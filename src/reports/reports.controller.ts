@@ -6,7 +6,7 @@ import { Role } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 
-@ApiTags('13. Reports & Analytics')
+@ApiTags('12. Reports & Analytics')
 @Controller('admin/reports')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'), RolesGuard)

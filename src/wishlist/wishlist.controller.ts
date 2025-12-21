@@ -3,7 +3,7 @@ import { WishlistService } from './wishlist.service';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 
-@ApiTags('8. Wishlist & Favorites')
+@ApiTags('08. Wishlist & Favorites')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'))
 @Controller('wishlist')

@@ -22,7 +22,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role, ReviewStatus } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 
-@ApiTags('16. Reviews & Ratings')
+@ApiTags('15. Reviews & Ratings')
 @Controller()
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}

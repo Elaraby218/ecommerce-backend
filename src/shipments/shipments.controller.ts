@@ -18,7 +18,7 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 
-@ApiTags('17. Shipping & Delivery')
+@ApiTags('16. Shipping & Delivery')
 @Controller()
 export class ShipmentsController {
   constructor(private readonly shipmentsService: ShipmentsService) {}

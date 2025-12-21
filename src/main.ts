@@ -32,7 +32,14 @@ async function bootstrap() {
     .build();
   
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  SwaggerModule.setup('api', app, document, {
+    swaggerOptions: {
+      tagsSorter: 'alpha',
+      operationsSorter: 'alpha',
+      docExpansion: 'none',
+      filter: true,
+    },
+  });
 
   await app.listen(process.env.PORT ?? 3000);
   console.log(`\n🚀 Application is running on: http://localhost:${process.env.PORT ?? 3000}`);
