@@ -37,7 +37,7 @@ export class CategoriesService {
 
   // Used by Public Controller
   async findAll() {
-    return this.prisma.category.findMany({
+    const categories = await this.prisma.category.findMany({
       where: { status: 'VISIBLE' },
       include: {
         subcategories: {
@@ -46,19 +46,110 @@ export class CategoriesService {
       },
       orderBy: { display_order: 'asc' },
     });
+
+    // Generate presigned URLs for all images
+    const result = await Promise.all(
+      categories.map(async (category) => {
+        let categoryImageUrl: string | null = null;
+        if (category.image_url && !category.image_url.startsWith('/uploads/')) {
+          try {
+            categoryImageUrl = await this.s3.getPresignedGet(category.image_url, 3600);
+          } catch (err) {
+            console.error(`Failed to get presigned URL for category ${category.id}:`, err);
+          }
+        } else if (category.image_url) {
+          categoryImageUrl = category.image_url; // Local path
+        }
+
+        const subcategoriesWithUrls = await Promise.all(
+          category.subcategories.map(async (sub) => {
+            let subImageUrl: string | null = null;
+            if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
+              try {
+                subImageUrl = await this.s3.getPresignedGet(sub.image_url, 3600);
+              } catch (err) {
+                console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
+              }
+            } else if (sub.image_url) {
+              subImageUrl = sub.image_url;
+            }
+            return { ...sub, image_url: subImageUrl };
+          }),
+        );
+
+        return { ...category, image_url: categoryImageUrl, subcategories: subcategoriesWithUrls };
+      }),
+    );
+
+    return result;
   }
 
   async findSubcategories(categoryId: number) {
-      return this.prisma.subcategory.findMany({
-          where: { category_id: categoryId, status: 'VISIBLE' }
-      });
+    const subcategories = await this.prisma.subcategory.findMany({
+      where: { category_id: categoryId, status: 'VISIBLE' },
+    });
+
+    // Generate presigned URLs for subcategory images
+    const result = await Promise.all(
+      subcategories.map(async (sub) => {
+        let subImageUrl: string | null = null;
+        if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
+          try {
+            subImageUrl = await this.s3.getPresignedGet(sub.image_url, 3600);
+          } catch (err) {
+            console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
+          }
+        } else if (sub.image_url) {
+          subImageUrl = sub.image_url;
+        }
+        return { ...sub, image_url: subImageUrl };
+      }),
+    );
+
+    return result;
   }
 
   async findAllAdmin() {
-    return this.prisma.category.findMany({
+    const categories = await this.prisma.category.findMany({
       include: { subcategories: true },
       orderBy: { display_order: 'asc' },
     });
+
+    // Generate presigned URLs for all images
+    const result = await Promise.all(
+      categories.map(async (category) => {
+        let categoryImageUrl: string | null = null;
+        if (category.image_url && !category.image_url.startsWith('/uploads/')) {
+          try {
+            categoryImageUrl = await this.s3.getPresignedGet(category.image_url, 3600);
+          } catch (err) {
+            console.error(`Failed to get presigned URL for category ${category.id}:`, err);
+          }
+        } else if (category.image_url) {
+          categoryImageUrl = category.image_url;
+        }
+
+        const subcategoriesWithUrls = await Promise.all(
+          category.subcategories.map(async (sub) => {
+            let subImageUrl: string | null = null;
+            if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
+              try {
+                subImageUrl = await this.s3.getPresignedGet(sub.image_url, 3600);
+              } catch (err) {
+                console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
+              }
+            } else if (sub.image_url) {
+              subImageUrl = sub.image_url;
+            }
+            return { ...sub, image_url: subImageUrl };
+          }),
+        );
+
+        return { ...category, image_url: categoryImageUrl, subcategories: subcategoriesWithUrls };
+      }),
+    );
+
+    return result;
   }
 
   async findOne(id: number) {
