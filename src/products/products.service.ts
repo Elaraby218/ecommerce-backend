@@ -80,6 +80,20 @@ export class ProductsService {
     }));
   }
 
+  async findAllAdmin() {
+    return this.prisma.product.findMany({
+      include: {
+        category: true,
+        subcategory: true,
+        inventory: true,
+        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+        reviews: true,
+        attributes: true,
+      },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
   async search(query: string) {
     return this.prisma.product.findMany({
       where: {

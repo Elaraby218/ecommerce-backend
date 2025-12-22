@@ -53,6 +53,15 @@ export class ProductsController {
 
   // --- Admin Endpoints ---
 
+  @Get('admin/products')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'List all products (Admin - includes deleted)' })
+  findAllAdmin() {
+    return this.productsService.findAllAdmin();
+  }
+
   @Post('admin/products')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)

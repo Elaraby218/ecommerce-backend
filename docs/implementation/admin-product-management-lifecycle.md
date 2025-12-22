@@ -9,7 +9,9 @@ Before editing, an Admin must be able to find and evaluate the current product c
 
 ### **Step A: The Catalog View**
 1.  **Action**: Admin opens the Product Management table.
-2.  **Trigger**: `GET /api/products` (with filters).
+2.  **Trigger**: 
+    - `GET /api/admin/products` **(Admin Only)**: Fetches all products including inactive and soft-deleted ones.
+    - `GET /api/products` (Public/Filtered): Standard view excluding deleted items.
 3.  **Advanced Filtering**: Admins use query params to slice the data:
     - `category_id`: View all items in a specific department.
     - `status=INACTIVE`: Find "hidden" products that need updating.
