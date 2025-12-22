@@ -1,12 +1,61 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { ProductStatus } from '@prisma/client';
+import { ProductStatus, Category, Subcategory, ProductImage } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class ProductsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private s3: S3Service) {}
+
+  private async mapImageUrl(url: string | null): Promise<string | null> {
+    if (!url) return null;
+    if (url.startsWith('/uploads/')) return url;
+    try {
+      return await this.s3.getPresignedGet(url, 3600);
+    } catch (err) {
+      console.error(`Failed to get presigned URL for ${url}:`, err);
+      return url;
+    }
+  }
+
+  private async mapProductWithUrls(product: any) {
+    if (!product) return null;
+
+    // Map product images
+    const images = product.images 
+      ? await Promise.all(product.images.map(async (img: ProductImage) => ({
+          ...img,
+          url: await this.mapImageUrl(img.url),
+        })))
+      : [];
+
+    // Map category image
+    let category = product.category;
+    if (category) {
+      category = {
+        ...category,
+        image_url: await this.mapImageUrl(category.image_url),
+      };
+    }
+
+    // Map subcategory image
+    let subcategory = product.subcategory;
+    if (subcategory) {
+      subcategory = {
+        ...subcategory,
+        image_url: await this.mapImageUrl(subcategory.image_url),
+      };
+    }
+
+    return {
+      ...product,
+      images,
+      category,
+      subcategory,
+    };
+  }
 
   async create(createProductDto: CreateProductDto) {
     // Check SKU uniqueness
@@ -70,18 +119,21 @@ export class ProductsService {
       },
     });
 
-    // Calculate average rating for each product
-    return products.map(product => ({
-      ...product,
-      average_rating: product.reviews.length > 0
-        ? Number((product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length).toFixed(1))
-        : 0,
-      review_count: product.reviews.length,
+    // Calculate average rating and map URLs for each product
+    return Promise.all(products.map(async (product) => {
+      const mapped = await this.mapProductWithUrls(product);
+      return {
+        ...mapped,
+        average_rating: product.reviews.length > 0
+          ? Number((product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length).toFixed(1))
+          : 0,
+        review_count: product.reviews.length,
+      };
     }));
   }
 
   async findAllAdmin() {
-    return this.prisma.product.findMany({
+    const products = await this.prisma.product.findMany({
       include: {
         category: true,
         subcategory: true,
@@ -92,10 +144,12 @@ export class ProductsService {
       },
       orderBy: { created_at: 'desc' },
     });
+
+    return Promise.all(products.map(product => this.mapProductWithUrls(product)));
   }
 
   async search(query: string) {
-    return this.prisma.product.findMany({
+    const products = await this.prisma.product.findMany({
       where: {
         is_deleted: false,
         status: 'ACTIVE',
@@ -106,8 +160,15 @@ export class ProductsService {
           { sku: { contains: query, mode: 'insensitive' } },
         ],
       },
-      include: { inventory: true },
+      include: { 
+        inventory: true,
+        category: true,
+        subcategory: true,
+        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+      },
     });
+
+    return Promise.all(products.map(product => this.mapProductWithUrls(product)));
   }
 
   async findOne(id: number) {
@@ -129,17 +190,38 @@ export class ProductsService {
       ? Number((product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length).toFixed(1))
       : 0;
 
+    const mapped = await this.mapProductWithUrls(product);
+
     return {
-      ...product,
+      ...mapped,
       average_rating,
       review_count: product.reviews.length,
     };
   }
 
   async update(id: number, updateProductDto: UpdateProductDto) {
-    return this.prisma.product.update({
-      where: { id },
-      data: updateProductDto,
+    const { min_stock_threshold, initial_stock, ...productData } = updateProductDto;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Update Product
+      const product = await tx.product.update({
+        where: { id },
+        data: productData as any,
+      });
+
+      // 2. Update Inventory if applicable
+      if (min_stock_threshold !== undefined || initial_stock !== undefined) {
+        await tx.inventory.update({
+          where: { product_id: id },
+          data: {
+            min_stock_threshold,
+            // mapping initial_stock to stock_quantity if it's being used as such in update
+            stock_quantity: initial_stock,
+          },
+        });
+      }
+
+      return product;
     });
   }
 
