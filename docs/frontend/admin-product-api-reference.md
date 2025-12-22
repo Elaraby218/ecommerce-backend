@@ -81,9 +81,41 @@ Marks the product as deleted. It will remain in the database for historical orde
 
 ## 6. Media Management
 
-### Upload Image
-1. **Get Presigned URL**: `POST /api/admin/products/:id/images`
-2. **Complete Upload**: `POST /api/admin/products/:id/images/complete`
+### Upload Image (3-Step Process)
+
+1.  **Request Presigned URL**
+    - **Endpoint**: `POST /api/admin/products/:productId/images`
+    - **Auth**: `Bearer Token` (Admin Required)
+    - **Body**:
+      ```json
+      {
+        "filename": "image.jpg",
+        "mime": "image/jpeg"
+      }
+      ```
+    - **Response**: Returns `uploadUrl`, `key`, and `expiresIn`.
+
+2.  **Upload to Storage**
+    - **Method**: `PUT`
+    - **URL**: Use the `uploadUrl` from Step 1.
+    - **Headers**: Set `Content-Type` to the same `mime` type used in Step 1.
+    - **Body**: Binary file data.
+
+3.  **Complete Upload**
+    - **Endpoint**: `POST /api/admin/products/:productId/images/complete`
+    - **Auth**: `Bearer Token` (Admin Required)
+    - **Body**:
+      ```json
+      {
+        "key": "The key from Step 1",
+        "filename": "image.jpg",
+        "mime": "image/jpeg",
+        "size": 12345,
+        "is_primary": true,
+        "alt_text": "Optional description",
+        "display_order": 0
+      }
+      ```
 
 ### Manage Images
 - **Set Primary**: `PATCH /api/admin/products/images/:imageId/primary`

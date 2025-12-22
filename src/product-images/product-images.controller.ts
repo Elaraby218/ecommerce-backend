@@ -37,7 +37,7 @@ export class ProductImagesController {
 
   // --- Admin Endpoints ---
 
-  @Post('admin/products/:productId/images/presign')
+  @Post('admin/products/:productId/images')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
