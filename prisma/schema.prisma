@@ -112,6 +112,7 @@ model Subcategory {
   category Category  @relation(fields: [category_id], references: [id])
   products Product[]
 
+  image_url      String?
   // Optional image metadata (stored as object storage key in `image_url`)
   image_mime    String?
   image_filename String?
@@ -361,6 +362,9 @@ model HomepageSection {
   title_en      String
   title_ar      String
   image_url     String?
+  image_mime    String?
+  image_filename String?
+  image_size    Int?
   link          String?
   display_order Int     @default(0)
   is_visible    Boolean @default(true)

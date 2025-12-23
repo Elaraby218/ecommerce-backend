@@ -38,11 +38,19 @@ export class AuthController {
 
   @Post('refresh')
   @UseGuards(AuthGuard('jwt'))
-  @ApiBearerAuth()
+  @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
   async refresh(@Request() req) {
     return this.authService.refreshToken(req.user);
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Get current user profile (Identity)' })
+  getMe(@Request() req) {
+    return req.user;
   }
 }
 import { UnauthorizedException } from '@nestjs/common';

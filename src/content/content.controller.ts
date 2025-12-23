@@ -68,6 +68,30 @@ export class ContentController {
     return this.contentService.updateSection(id, body);
   }
 
+  @Post('admin/content/sections/:id/image')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get presigned URL to upload section image' })
+  async presignUploadSection(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { filename: string; mime: string },
+  ) {
+    return this.contentService.getUploadPresignSection(id, body.filename, body.mime);
+  }
+
+  @Post('admin/content/sections/:id/image/complete')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Complete section image upload' })
+  async completeUploadSection(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { key: string; filename: string; mime: string; size: number },
+  ) {
+    return this.contentService.completeSectionImageUpload(id, body);
+  }
+
   @Delete('admin/content/sections/:id')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)

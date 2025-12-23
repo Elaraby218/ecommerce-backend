@@ -30,7 +30,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Account is suspended');
     }
 
-    // Return the user object, attached to Request.user
-    return user;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password_hash, ...result } = user;
+    return result;
   }
 }

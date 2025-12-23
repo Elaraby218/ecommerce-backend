@@ -1,61 +1,76 @@
-# 💳 Admin Payment Management & Auditing Workflow
+# 💳 Admin Payment Management Workflow
 
-In a production e-commerce environment, the Admin's role in payment management is focused on **Financial Auditing**, **Transaction Verification**, and **Exception Handling** (like refunds).
-
----
-
-## 🔍 1. Capabilities: What can the Admin do?
-
-The Admin acts as the "Financial Controller" of the store with the following capabilities:
-1.  **Global Transaction Log**: View a master list of all payment attempts across the entire store.
-2.  **Order Matching**: Verify that an Order's `PAID` status matches a successful transaction in the payment gateway.
-3.  **Troubleshooting**: Investigate `FAILED` payments to provide customer support (e.g., explaining a bank decline).
-4.  **Refund Processing**: Reversing transactions when an order is cancelled or items are returned.
+This guide details how Administrators oversee financial transactions, verify payments, and handle disputes. It bridges the gap between the "Order" and the "Money."
 
 ---
 
-## 🛠️ 2. The Process: Step-by-Step
+## 🌟 1. Admin User Story: "The Finance Controller"
 
-### **Step A: Daily Financial Audit**
-1.  **Overview**: Admin monitors the master log via `GET /api/admin/payments`.
-2.  **Filtering**: Sorting by `FAILED` status to identify stuck orders, or by date to reconcile daily revenue.
-3.  **Revenue Verification**: Matching the "Net Revenue" in the **Dashboard** (`GET /api/admin/reports/dashboard`) with the sum of successful payments.
+**Scenario**: *Omar, the Finance Officer, needs to reconcile daily sales and handle a customer dispute.*
 
-### **Step B: Investigating a Specific Payment**
-If a customer claims they were charged but the order is still "Pending":
-1.  **Retrieve Details**: Admin uses `GET /api/admin/payments/:paymentId`.
-2.  **Check Reference**: Admin looks at the `transaction_reference` (e.g., Stripe's `ch_...` or PayPal's `id`).
-3.  **Cross-Check**: Admin logs into the Payment Provider portal (Stripe/PayPal dashboard) using this reference to see the "Raw Log" from the bank.
+### A. Verifying Transaction Status
+- **Goal**: Confirm that a high-value order was actually paid before shipping.
+- **Action**: Omar opens the **Payment Dashboard**. He filters by `PENDING` status.
+- **The Check**: He sees Order #1024 has a `transaction_reference` but the status is stuck.
+- **The Resolution**: He checks his Stripe dashboard, sees the funds cleared, and manually updates the status (if the features existed) or notes it for the developers. *Note: Currently payments are automated, but visibility is key.*
 
-### **Step C: Processing Exception (Refunds)**
-When an order needs to be returned or cancelled:
-1.  **Initiate**: Admin opens the Order Details.
-2.  **Trigger Refund**: Use `POST /api/admin/orders/:orderId/refund`.
-    - **Backend Action**: 
-        - The Order status changes to `CANCELLED`.
-        - The Payment status changes to `REFUNDED`.
-        - A record is added to the Transaction History.
-3.  **Communication**: System (or Admin manually) notifies the user that the funds will return to their card in 5-10 business days.
+### B. Handling a "Where is my Refund?" Ticket
+- **Goal**: A customer returned an item last week and claims they weren't refunded.
+- **Action**: Omar searches for `Payment ID` or `Order #505`.
+- **The Data**: He sees the status is `PAID` and no refund record exists.
+- **The Resolution**: He knows the refund wasn't processed yet. He can now initiate the refund protocol (feature roadmap).
 
 ---
 
-## 🧾 3. Payment Status Reference Table
+## 🛠️ 2. Payment Status & Logic
+
+The system tracks the flow of money using the `PaymentStatus` enum.
 
 | Status | Meaning | Admin Action Required? |
-|:---|:---|:---|
-| `SUCCESS` | Money is captured and cleared. | **No** - Order can proceed to fulfillment. |
-| `PENDING` | User initiated but hasn't finished (e.g., left Stripe page). | **No** - Wait for user or system timeout. |
-| `FAILED` | Bank/Provider rejected the transaction. | **Yes** - Monitor for support requests. |
-| `REFUNDED`| Money returned to the customer. | **Audit** - Ensure items were returned to inventory. |
+| :--- | :--- | :--- |
+| `PENDING` | Payment initiated but not confirmed. | Monitor. If stuck > 24h, investigate. |
+| `PAID` | Funds secured. Order is safe to ship. | **None**. System automates this. |
+| `FAILED` | Transaction declined (Bank/Card issue). | **None**. User must retry. |
+| `REFUNDED`| Money returned to customer. | Verify customer received it. |
 
 ---
 
-## 🛡️ 4. Security & Best Practices
+## 🔗 3. Technical Blueprint (Admin Endpoints)
 
-1.  **PII Protection**: The system should store **Transaction IDs**, not raw credit card numbers. 
-2.  **Audit Trail**: Every refund or manual payment status change is recorded in the **Admin Logs** (`GET /api/admin/logs`) to prevent internal fraud.
-3.  **Separation of Duties**: In larger teams, the person who "Ships" the order should be different from the person who "Refunds" the payment.
+### 👮 Admin Management Endpoints
+These endpoints are protected and require the `ADMIN` role.
+
+| Method | Endpoint | Description | Request Body Example |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/payments` | **List All Payments**. View audit trail of all transactions. | N/A |
+| `GET` | `/api/admin/payments/:id` | **Get Payment Details**. View specific transaction metadata. | N/A |
+
+### 📦 Data Structures
+
+#### Payment Object (Response)
+```json
+{
+  "id": 1,
+  "order_id": 1024,
+  "transaction_reference": "TXN-1703358000000",
+  "payment_method": "CREDIT_CARD",
+  "amount": 150.00,
+  "status": "PAID",
+  "created_at": "2023-12-23T10:00:00Z",
+  "order": {
+    "id": 1024,
+    "user_id": 55,
+    "total_price": 150.00
+  }
+}
+```
 
 ---
-> [!IMPORTANT]
-> **Warning**: Never manually set an order to "Paid" without verifying the transaction reference in the payment gateway. This is the #1 way scammers try to get free products.
+
+## 🚀 4. Missing Features (Roadmap)
+*These features are supported by the database (`REFUNDED` status) but lack direct Admin API endpoints.*
+
+| Feature | Description | Priority |
+| :--- | :--- | :--- |
+| **Manual Refund** | `POST /api/admin/payments/:id/refund` | Allow admin to trigger a refund via gateway. |
+| **Force Status** | `PATCH /api/admin/payments/:id` | Allow admin to mark `PENDING` as `PAID` (Wire Transfer). |
