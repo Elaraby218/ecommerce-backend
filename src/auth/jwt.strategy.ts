@@ -30,6 +30,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Account is suspended');
     }
 
+    // Validate token version to invalidate old tokens after force-logout
+    if (payload.token_version !== user.token_version) {
+      throw new UnauthorizedException('Token has been invalidated. Please login again.');
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password_hash, ...result } = user;
     return result;
