@@ -20,6 +20,8 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { ShipmentsModule } from './shipments/shipments.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { ProductAttributesModule } from './product-attributes/product-attributes.module';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interceptor';
 
 @Module({
   imports: [
@@ -46,6 +48,12 @@ import { ProductAttributesModule } from './product-attributes/product-attributes
     ProductAttributesModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AdminAuditInterceptor,
+    },
+  ],
 })
 export class AppModule {}
