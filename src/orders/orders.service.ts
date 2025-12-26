@@ -1,16 +1,17 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, ChangedBy, PaymentStatus } from '@prisma/client';
+import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class OrdersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private s3: S3Service) {}
 
-  async create(userId: number, addressId: number, couponCode?: string) {
+  async create(userId: number, addressId: number, paymentMethod: string, couponCode?: string) {
     // 1. Get Cart
     const cart = await this.prisma.cart.findUnique({
       where: { user_id: userId },
-      include: { items: { include: { product: true } } },
+      include: { items: { include: { product: { include: { images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] } } } } } },
     });
 
     if (!cart || cart.items.length === 0) {
@@ -66,7 +67,10 @@ export class OrdersService {
       couponId = coupon.id;
     }
 
-    // 4. Create Order
+    const finalAmount = total - discountAmount;
+    const isPaidInstantly = ['CARD', 'PAYPAL'].includes(paymentMethod.toUpperCase());
+
+    // 4. Create Order & Payment
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.order.create({
         data: {
@@ -75,14 +79,26 @@ export class OrdersService {
           coupon_id: couponId,
           total_price: total,
           discount_amount: discountAmount,
+          order_status: 'PENDING',
+          payment_status: isPaidInstantly ? 'PAID' : 'PENDING',
           status_history: {
-            create: { status: 'PENDING', changed_by: 'SYSTEM', note: 'Order Created' },
+            create: [
+              { status: 'PENDING', changed_by: 'SYSTEM', note: 'Order Created' },
+            ],
           },
           items: {
             create: orderItemsData,
           },
+          payments: {
+            create: {
+              amount: finalAmount,
+              payment_method: paymentMethod,
+              status: isPaidInstantly ? 'SUCCESS' : 'PENDING',
+              transaction_reference: `SIM-${Date.now()}`,
+            },
+          },
         },
-        include: { items: true, coupon: true },
+        include: { items: { include: { product: { include: { images: true } } } }, coupon: true, payments: true },
       });
 
       // 5. Decrease Stock
@@ -104,28 +120,56 @@ export class OrdersService {
       // 7. Clear Cart
       await tx.cartItem.deleteMany({ where: { cart_id: cart.id } });
 
+      // Map created order images
+      const mappedOrder = await this.mapOrderImages(order);
+
       return {
-        ...order,
-        final_amount: total - discountAmount,
+        ...mappedOrder,
+        final_amount: finalAmount,
       };
     });
   }
 
   async findAllUser(userId: number) {
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where: { user_id: userId },
-      include: { items: true, status_history: true },
+      include: { 
+        items: { 
+          include: { 
+            product: {
+              include: {
+                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
+              }
+            } 
+          } 
+        }, 
+        status_history: true 
+      },
       orderBy: { created_at: 'desc' },
     });
+    
+    return Promise.all(orders.map(order => this.mapOrderImages(order)));
   }
 
   async findOneUser(userId: number, orderId: number) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { items: { include: { product: true } }, status_history: true, address: true },
+      include: { 
+        items: { 
+          include: { 
+            product: {
+              include: {
+                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
+              }
+            } 
+          } 
+        }, 
+        status_history: true, 
+        address: true 
+      },
     });
     if (!order || order.user_id !== userId) throw new NotFoundException('Order not found');
-    return order;
+    return this.mapOrderImages(order);
   }
 
   // --- Admin ---
@@ -155,20 +199,81 @@ export class OrdersService {
       if (filters.endDate) where.created_at.lte = new Date(filters.endDate);
     }
 
-    return this.prisma.order.findMany({
+    const orders = await this.prisma.order.findMany({
       where,
-      include: { user: true, items: true, coupon: true },
+      include: { 
+        user: true, 
+        items: { 
+          include: { 
+            product: {
+              include: {
+                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
+              }
+            } 
+          } 
+        }, 
+        coupon: true 
+      },
       orderBy: { created_at: 'desc' },
     });
+
+    return Promise.all(orders.map(order => this.mapOrderImages(order)));
   }
 
   async findOneAdmin(orderId: number) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { user: true, items: { include: { product: true } }, status_history: true, address: true },
+      include: { 
+        user: true, 
+        items: { 
+          include: { 
+            product: {
+              include: {
+                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
+              }
+            } 
+          } 
+        }, 
+        status_history: true, 
+        address: true 
+      },
     });
     if (!order) throw new NotFoundException('Order not found');
-    return order;
+    return this.mapOrderImages(order);
+  }
+
+  private async mapOrderImages(order: any) {
+    if (!order.items) return order;
+
+    const mappedItems = await Promise.all(order.items.map(async (item: any) => {
+      if (!item.product || !item.product.images) return item;
+      
+      const mappedImages = await Promise.all(item.product.images.map(async (img: any) => ({
+        ...img,
+        url: await this.mapImageUrl(img.url)
+      })));
+
+      return {
+        ...item,
+        product: {
+          ...item.product,
+          images: mappedImages
+        }
+      };
+    }));
+
+    return { ...order, items: mappedItems };
+  }
+
+  private async mapImageUrl(url: string | null): Promise<string | null> {
+    if (!url) return null;
+    if (url.startsWith('/uploads/')) return url;
+    try {
+      return await this.s3.getPresignedGet(url, 3600);
+    } catch (err) {
+      console.error(`Failed to get presigned URL for ${url}:`, err);
+      return url;
+    }
   }
 
   async updateStatus(orderId: number, status: OrderStatus, adminId?: number, note?: string) {

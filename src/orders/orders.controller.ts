@@ -17,13 +17,14 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Create Order (Checkout)' })
-  @ApiBody({ schema: { type: 'object', properties: { addressId: { type: 'number' }, couponCode: { type: 'string' } } } })
+  @ApiBody({ schema: { type: 'object', properties: { addressId: { type: 'number' }, couponCode: { type: 'string' }, paymentMethod: { type: 'string', enum: ['CASH', 'CARD', 'PAYPAL'] } } } })
   create(
     @Request() req,
     @Body('addressId', ParseIntPipe) addressId: number,
+    @Body('paymentMethod') paymentMethod: string,
     @Body('couponCode') couponCode?: string,
   ) {
-    return this.ordersService.create(req.user.id, addressId, couponCode);
+    return this.ordersService.create(req.user.id, addressId, paymentMethod, couponCode);
   }
 
   @Get('orders')

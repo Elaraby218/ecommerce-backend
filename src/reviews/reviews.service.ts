@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, ForbiddenException 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { ModerateReviewDto } from './dto/moderate-review.dto';
-import { ReviewStatus } from '@prisma/client';
+import { ReviewStatus, OrderStatus } from '@prisma/client';
 
 @Injectable()
 export class ReviewsService {
@@ -14,6 +14,21 @@ export class ReviewsService {
       where: { id: productId },
     });
     if (!product) throw new NotFoundException('Product not found');
+
+    // Check if user has purchased and received the product
+    const hasPurchased = await this.prisma.order.findFirst({
+      where: {
+        user_id: userId,
+        order_status: OrderStatus.DELIVERED,
+        items: {
+          some: { product_id: productId },
+        },
+      },
+    });
+
+    if (!hasPurchased) {
+      throw new BadRequestException('You can only review products that verify as purchased and delivered.');
+    }
 
     // Check if user already reviewed this product
     const existingReview = await this.prisma.productReview.findFirst({
