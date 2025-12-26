@@ -12,13 +12,20 @@ export class S3Service {
     this.bucket = process.env.S3_BUCKET || '';
     const endpoint = process.env.S3_ENDPOINT; // optional for MinIO
 
+    const accessKeyId = process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY;
+
+    if (!accessKeyId || !secretAccessKey) {
+      throw new InternalServerErrorException('S3 credentials not configured (S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY)');
+    }
+
     this.client = new S3Client({
       region,
       endpoint: endpoint || undefined,
       forcePathStyle: !!endpoint,
       credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
-        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || '',
+        accessKeyId: accessKeyId,
+        secretAccessKey: secretAccessKey,
       },
     });
   }
