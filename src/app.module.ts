@@ -20,6 +20,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { ShipmentsModule } from './shipments/shipments.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { ProductAttributesModule } from './product-attributes/product-attributes.module';
+import { AddressesModule } from './addresses/addresses.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interceptor';
 
@@ -46,6 +47,7 @@ import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interce
     ShipmentsModule,
     CouponsModule,
     ProductAttributesModule,
+    AddressesModule,
   ],
   controllers: [AppController],
   providers: [
