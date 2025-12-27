@@ -71,7 +71,7 @@ export class CategoriesService {
                 console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
               }
             } else if (sub.image_url) {
-              subImageUrl = sub.image_url;
+              subImageUrl = sub.image_url; // Local path
             }
             return { ...sub, image_url: subImageUrl };
           }),
@@ -241,6 +241,7 @@ export class CategoriesService {
     const sub = await this.prisma.subcategory.findUnique({ where: { id } });
     if (!sub) throw new NotFoundException('Subcategory not found');
 
+    // Delete previous object if it was stored in object storage (assume image_url stores key)
     if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
       try {
         await this.s3.deleteObject(sub.image_url);
@@ -249,6 +250,7 @@ export class CategoriesService {
       }
     }
 
+    // Save metadata in DB; `image_url` will store the object key
     return this.prisma.subcategory.update({
       where: { id },
       data: {
@@ -263,10 +265,14 @@ export class CategoriesService {
   async getSubcategoryImage(id: number) {
     const sub = await this.prisma.subcategory.findUnique({ where: { id } });
     if (!sub) throw new NotFoundException('Subcategory not found');
+
+    // If image_url is an object storage key, return a presigned GET URL
     if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
       const presigned = await this.s3.getPresignedGet(sub.image_url, 300);
       return { redirectUrl: presigned };
     }
+
+    // Fallback: local file
     if (sub.image_url) {
       const relative = sub.image_url.replace(/^\/+/, '');
       const filepath = path.join(process.cwd(), relative);
@@ -278,6 +284,7 @@ export class CategoriesService {
         throw new NotFoundException('Image file not found');
       }
     }
+
     throw new NotFoundException('No image for subcategory');
   }
 

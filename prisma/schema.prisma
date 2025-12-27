@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -36,12 +35,12 @@ model User {
   token_version  Int           @default(1)
 
   // Relations
-  addresses     Address[]
-  cart          Cart?
-  wishlist      Wishlist?
-  orders        Order[]
-  admin_logs    AdminLog[] // Actions performed by this admin
-  reviews       ProductReview[]
+  addresses  Address[]
+  cart       Cart?
+  wishlist   Wishlist?
+  orders     Order[]
+  admin_logs AdminLog[] // Actions performed by this admin
+  reviews    ProductReview[]
 
   @@map("users")
 }
@@ -93,9 +92,9 @@ model Category {
   products      Product[]
 
   // Image metadata stored (object storage key in `image_url`)
-  image_mime    String?
+  image_mime     String?
   image_filename String?
-  image_size    Int?
+  image_size     Int?
 
   @@map("categories")
 }
@@ -107,15 +106,16 @@ model Subcategory {
   name_ar     String
   status      VisibilityStatus @default(VISIBLE)
   created_at  DateTime         @default(now())
+  image_url   String?
 
   // Relations
   category Category  @relation(fields: [category_id], references: [id])
   products Product[]
 
   // Optional image metadata (stored as object storage key in `image_url`)
-  image_mime    String?
+  image_mime     String?
   image_filename String?
-  image_size    Int?
+  image_size     Int?
 
   @@map("subcategories")
 }
@@ -147,8 +147,8 @@ model Product {
   updated_at     DateTime      @updatedAt
 
   // Relations
-  category       Category        @relation(fields: [category_id], references: [id])
-  subcategory    Subcategory     @relation(fields: [subcategory_id], references: [id])
+  category       Category           @relation(fields: [category_id], references: [id])
+  subcategory    Subcategory        @relation(fields: [subcategory_id], references: [id])
   inventory      Inventory?
   cart_items     CartItem[]
   wishlist_items WishlistItem[]
@@ -403,9 +403,9 @@ model ProductImage {
   product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
 
   // Optional image metadata (stored as object storage key in `url`)
-  image_mime    String?
+  image_mime     String?
   image_filename String?
-  image_size    Int?
+  image_size     Int?
 
   @@map("product_images")
 }
@@ -503,8 +503,8 @@ model Coupon {
 model ProductAttribute {
   id         Int      @id @default(autoincrement())
   product_id Int
-  name       String 
-  value      String 
+  name       String
+  value      String
   created_at DateTime @default(now())
 
   // Relations
@@ -512,4 +512,3 @@ model ProductAttribute {
 
   @@map("product_attributes")
 }
-

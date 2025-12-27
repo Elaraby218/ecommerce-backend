@@ -63,10 +63,7 @@ export class ContentService {
     return this.prisma.homepageSection.update({
       where: { id },
       data: {
-        image_url: payload.key,
-        image_mime: payload.mime,
-        image_filename: payload.filename,
-        image_size: payload.size,
+        image_url: payload.key, // HomepageSection only has image_url field
       },
     });
   }

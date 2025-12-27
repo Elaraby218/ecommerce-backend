@@ -1,5 +1,6 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PaymentTransactionStatus, PaymentStatus } from '@prisma/client';
 
 @Injectable()
 export class PaymentsService {
@@ -42,5 +43,58 @@ export class PaymentsService {
         orderBy: { created_at: 'desc' }
       });
       return payment ? { status: payment.status } : { status: 'NOT_FOUND' };
+  }
+
+  /**
+   * Maps PaymentTransactionStatus to PaymentStatus for Order
+   */
+  private mapToOrderPaymentStatus(status: PaymentTransactionStatus): PaymentStatus {
+    switch (status) {
+      case PaymentTransactionStatus.SUCCESS:
+        return PaymentStatus.PAID;
+      case PaymentTransactionStatus.FAILED:
+        return PaymentStatus.FAILED;
+      case PaymentTransactionStatus.PENDING:
+        return PaymentStatus.PENDING;
+      default:
+        return PaymentStatus.PENDING;
+    }
+  }
+
+  /**
+   * Admin endpoint to update payment status
+   * Updates both the Payment record and the related Order's payment_status
+   */
+  async updateStatus(paymentId: number, status: PaymentTransactionStatus, note?: string) {
+    // 1. Verify payment exists
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: { order: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException(`Payment with ID ${paymentId} not found`);
+    }
+
+    // 2. Map payment status to order payment status
+    const orderPaymentStatus = this.mapToOrderPaymentStatus(status);
+
+    // 3. Update both Payment and Order in a transaction
+    return this.prisma.$transaction(async (tx) => {
+      // Update payment status
+      const updatedPayment = await tx.payment.update({
+        where: { id: paymentId },
+        data: { status },
+        include: { order: true },
+      });
+
+      // Update order payment status
+      await tx.order.update({
+        where: { id: payment.order_id },
+        data: { payment_status: orderPaymentStatus },
+      });
+
+      return updatedPayment;
+    });
   }
 }

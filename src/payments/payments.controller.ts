@@ -1,10 +1,11 @@
-import { Controller, Get, Post, Param, Body, UseGuards, Request, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request, ParseIntPipe } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+import { UpdatePaymentStatusDto } from './dto/update-payment-status.dto';
 
 @ApiTags('10. Payments')
 @Controller()
@@ -48,5 +49,18 @@ export class PaymentsController {
   @ApiOperation({ summary: 'Get payment details' })
   findOne(@Param('paymentId', ParseIntPipe) paymentId: number) {
     return this.paymentsService.findOne(paymentId);
+  }
+
+  @Patch('admin/payments/:paymentId/status')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update payment status' })
+  @ApiBody({ type: UpdatePaymentStatusDto })
+  updateStatus(
+    @Param('paymentId', ParseIntPipe) paymentId: number,
+    @Body() dto: UpdatePaymentStatusDto,
+  ) {
+    return this.paymentsService.updateStatus(paymentId, dto.status, dto.note);
   }
 }
