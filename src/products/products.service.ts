@@ -84,6 +84,7 @@ export class ProductsService {
 
   async findAllPublic(filters?: {
     category?: number;
+    subcategory?: number;
     minPrice?: number;
     maxPrice?: number;
     brand?: string;
@@ -94,6 +95,9 @@ export class ProductsService {
     // Apply filters
     if (filters?.category) {
       where.category_id = filters.category;
+    }
+    if (filters?.subcategory) {
+      where.subcategory_id = filters.subcategory;
     }
     if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
       where.price = {};

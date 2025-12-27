@@ -18,12 +18,14 @@ export class ProductsController {
   @Get('products')
   @ApiOperation({ summary: 'Get all products with optional filters' })
   @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'subcategory', required: false })
   @ApiQuery({ name: 'minPrice', required: false })
   @ApiQuery({ name: 'maxPrice', required: false })
   @ApiQuery({ name: 'brand', required: false })
   @ApiQuery({ name: 'status', required: false })
   findAll(
     @Query('category') category?: string,
+    @Query('subcategory') subcategory?: string,
     @Query('minPrice') minPrice?: string,
     @Query('maxPrice') maxPrice?: string,
     @Query('brand') brand?: string,
@@ -31,6 +33,7 @@ export class ProductsController {
   ) {
     return this.productsService.findAllPublic({
       category: category ? parseInt(category) : undefined,
+      subcategory: subcategory ? parseInt(subcategory) : undefined,
       minPrice: minPrice ? parseFloat(minPrice) : undefined,
       maxPrice: maxPrice ? parseFloat(maxPrice) : undefined,
       brand,
