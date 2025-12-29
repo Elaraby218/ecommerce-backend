@@ -81,7 +81,17 @@ export class ReviewsService {
     return this.prisma.productReview.findMany({
       where: { user_id: userId },
       include: {
-        product: { select: { id: true, name_en: true, name_ar: true } },
+        product: {
+          select: {
+            id: true,
+            name_en: true,
+            name_ar: true,
+            images: {
+              orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+              select: { id: true, url: true, is_primary: true, display_order: true },
+            },
+          },
+        },
       },
       orderBy: { created_at: 'desc' },
     });
