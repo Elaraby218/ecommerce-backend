@@ -25,6 +25,7 @@ model User {
   id             Int           @id @default(autoincrement())
   full_name      String
   email          String        @unique
+  phone_number   String?
   password_hash  String
   role           Role          @default(USER)
   email_verified Boolean       @default(false)
@@ -364,6 +365,10 @@ model HomepageSection {
   link          String?
   display_order Int     @default(0)
   is_visible    Boolean @default(true)
+
+  image_mime     String?
+  image_filename String?
+  image_size     Int?
 
   @@map("homepage_sections")
 }

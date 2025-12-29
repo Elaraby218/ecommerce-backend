@@ -1,4 +1,7 @@
 import { Controller, Post, Body, UseGuards, Request, Get, HttpCode, HttpStatus } from '@nestjs/common';
+import { Patch, UnauthorizedException } from '@nestjs/common';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -8,7 +11,7 @@ import { AuthGuard } from '@nestjs/passport';
 @ApiTags('01. Authentication (Public)')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(private authService: AuthService, private usersService: UsersService) {}
 
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
@@ -52,5 +55,15 @@ export class AuthController {
   getMe(@Request() req) {
     return req.user;
   }
+
+  @Patch('me')
+  @UseGuards(AuthGuard('jwt'))
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Update current user profile' })
+  async updateMe(@Request() req, @Body() dto: UpdateProfileDto) {
+    // `req.user` should contain the authenticated user's id
+    const userId = req.user?.id;
+    if (!userId) throw new UnauthorizedException();
+    return this.usersService.updateProfile(userId, dto);
+  }
 }
-import { UnauthorizedException } from '@nestjs/common';

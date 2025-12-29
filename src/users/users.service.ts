@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma, User, AccountStatus } from '@prisma/client';
 
@@ -64,6 +64,25 @@ export class UsersService {
     return this.prisma.cart.findUnique({
       where: { user_id: userId },
       include: { items: { include: { product: true } } },
+    });
+  }
+
+  async updateProfile(id: number, data: { full_name?: string; email?: string; phone_number?: string }) {
+    // Prevent changing to an email that already exists
+    if (data.email) {
+      const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
+      if (existing && existing.id !== id) {
+        throw new ConflictException('Email already in use');
+      }
+    }
+
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        full_name: data.full_name,
+        email: data.email,
+        phone_number: data.phone_number,
+      },
     });
   }
 }
