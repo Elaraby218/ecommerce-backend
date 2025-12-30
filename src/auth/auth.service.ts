@@ -83,6 +83,7 @@ export class AuthService {
         full_name: registerDto.fullName,
         password_hash,
         email_verified: false,
+        phone_number: registerDto.phoneNumber ?? null,
       },
     });
 
@@ -101,8 +102,10 @@ export class AuthService {
     // send email
     await this.emailService.sendVerificationEmail(user.email, code);
 
-    // respond with minimal user data (do not auto-login)
-    const { password_hash: _, ...result } = user;
+    // send email already done above; refetch the full user record (omit password_hash)
+    const fresh = await this.prisma.user.findUnique({ where: { id: user.id } });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password_hash: __, ...result } = fresh as any;
     return { message: 'Verification code sent to email', user: result };
   }
 

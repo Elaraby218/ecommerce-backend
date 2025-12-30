@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { S3Service } from '../storage/s3.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { ModerateReviewDto } from './dto/moderate-review.dto';
 import { ReviewStatus, OrderStatus } from '@prisma/client';
 
 @Injectable()
 export class ReviewsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private s3: S3Service) {}
 
   async createReview(userId: number, productId: number, dto: CreateReviewDto) {
     // Verify product exists
@@ -78,7 +79,7 @@ export class ReviewsService {
   }
 
   async getMyReviews(userId: number) {
-    return this.prisma.productReview.findMany({
+    const reviews = await this.prisma.productReview.findMany({
       where: { user_id: userId },
       include: {
         product: {
@@ -95,6 +96,50 @@ export class ReviewsService {
       },
       orderBy: { created_at: 'desc' },
     });
+
+    const expires = parseInt(process.env.SIGNED_URL_EXPIRES_SECONDS || '3600', 10);
+
+    // Convert stored image keys (or old presigned URLs) into fresh presigned URLs
+    await Promise.all(
+      reviews.map(async (r) => {
+        const imgs = r.product?.images;
+        if (!imgs || imgs.length === 0) return;
+
+        await Promise.all(
+          imgs.map(async (img) => {
+            if (!img.url) return;
+            try {
+              const looksLikePresigned = img.url.includes('X-Amz-') || img.url.includes('x-amz-');
+              if (!img.url.startsWith('http') || looksLikePresigned) {
+                let key: string | undefined = undefined;
+
+                if (!img.url.startsWith('http')) {
+                  key = img.url;
+                } else if (looksLikePresigned) {
+                  const marker = '/s3/';
+                  const idx = img.url.indexOf(marker);
+                  if (idx !== -1) {
+                    key = img.url.substring(idx + marker.length).split('?')[0];
+                    if (process.env.S3_BUCKET && key.startsWith(process.env.S3_BUCKET + '/')) {
+                      key = key.substring(process.env.S3_BUCKET.length + 1);
+                    }
+                  }
+                }
+
+                if (key) {
+                  const fresh = await this.s3.getPresignedGet(key, expires);
+                  img.url = fresh;
+                }
+              }
+            } catch (err) {
+              console.error(`Failed to get presigned URL for product image ${img.id}:`, err);
+            }
+          }),
+        );
+      }),
+    );
+
+    return reviews;
   }
 
   async updateMyReview(userId: number, reviewId: number, dto: CreateReviewDto) {
