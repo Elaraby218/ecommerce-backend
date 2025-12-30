@@ -50,6 +50,15 @@ export class ContentController {
     return this.contentService.removeAnnouncement(id);
   }
 
+  @Get('admin/content/announcements')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'List all Announcements (admin view)' })
+  findAllAnnouncements() {
+    return this.contentService.findAllAnnouncements();
+  }
+
   @Post('admin/content/sections')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
@@ -57,6 +66,15 @@ export class ContentController {
   @ApiOperation({ summary: 'Create Homepage Section' })
   createSec(@Body() body: any) { // Typed to any for speed, ideally DTO
     return this.contentService.createSection(body);
+  }
+
+  @Get('admin/content/sections')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'List all Homepage Sections (admin view)' })
+  getAllSections() {
+    return this.contentService.findAllSections();
   }
 
   @Patch('admin/content/sections/:id')

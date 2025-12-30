@@ -72,29 +72,101 @@ export class ContentService {
     return this.prisma.homepageSection.delete({ where: { id } });
   }
 
-  async getHomepage() {
-      // Aggregate all active content
-      const announcements = await this.getActiveAnnouncements();
-      const sections = await this.prisma.homepageSection.findMany({ 
-          where: { is_visible: true }, 
-          orderBy: { display_order: 'asc' } 
-      });
+  // Admin: return all sections (visible and not visible) with presigned image URLs
+  async findAllSections() {
+    const sections = await this.prisma.homepageSection.findMany({
+      orderBy: { display_order: 'asc' },
+    });
 
-      // Generate presigned URLs for all section images
-      const sectionsWithUrls = await Promise.all(
-        sections.map(async (sec) => {
-          let url = sec.image_url;
-          if (url && !url.startsWith('http')) {
-            try {
-              url = await this.s3.getPresignedGet(url, 3600);
-            } catch (err) {
-              console.error(`Failed to get presigned URL for section ${sec.id}:`, err);
+    const expires = parseInt(process.env.SIGNED_URL_EXPIRES_SECONDS || '3600', 10);
+
+    const sectionsWithUrls = await Promise.all(
+      sections.map(async (sec) => {
+        let url = sec.image_url;
+
+        try {
+          if (url) {
+            const looksLikePresigned = url.includes('X-Amz-') || url.includes('x-amz-');
+
+            if (!url.startsWith('http') || looksLikePresigned) {
+              let key: string | undefined = undefined;
+
+              if (!url.startsWith('http')) {
+                key = url;
+              } else if (looksLikePresigned) {
+                const marker = '/s3/';
+                const idx = url.indexOf(marker);
+                if (idx !== -1) {
+                  key = url.substring(idx + marker.length).split('?')[0];
+                  if (process.env.S3_BUCKET && key.startsWith(process.env.S3_BUCKET + '/')) {
+                    key = key.substring(process.env.S3_BUCKET.length + 1);
+                  }
+                }
+              }
+
+              if (key) {
+                url = await this.s3.getPresignedGet(key, expires);
+              }
             }
           }
-          return { ...sec, image_url: url };
-        }),
-      );
+        } catch (err) {
+          console.error(`Failed to get presigned URL for section ${sec.id}:`, err);
+        }
 
-      return { announcements, sections: sectionsWithUrls };
+        return { ...sec, image_url: url };
+      }),
+    );
+
+    return sectionsWithUrls;
+  }
+  async getHomepage() {
+    // Aggregate all active content
+    const announcements = await this.getActiveAnnouncements();
+    const sections = await this.prisma.homepageSection.findMany({
+      where: { is_visible: true },
+      orderBy: { display_order: 'asc' },
+    });
+
+    const expires = parseInt(process.env.SIGNED_URL_EXPIRES_SECONDS || '3600', 10);
+
+    // Generate presigned URLs for all section images
+    const sectionsWithUrls = await Promise.all(
+      sections.map(async (sec) => {
+        let url = sec.image_url;
+
+        try {
+          if (url) {
+            const looksLikePresigned = url.includes('X-Amz-') || url.includes('x-amz-');
+
+            if (!url.startsWith('http') || looksLikePresigned) {
+              let key: string | undefined = undefined;
+
+              if (!url.startsWith('http')) {
+                key = url;
+              } else if (looksLikePresigned) {
+                const marker = '/s3/';
+                const idx = url.indexOf(marker);
+                if (idx !== -1) {
+                  key = url.substring(idx + marker.length).split('?')[0];
+                  if (process.env.S3_BUCKET && key.startsWith(process.env.S3_BUCKET + '/')) {
+                    key = key.substring(process.env.S3_BUCKET.length + 1);
+                  }
+                }
+              }
+
+              if (key) {
+                url = await this.s3.getPresignedGet(key, expires);
+              }
+            }
+          }
+        } catch (err) {
+          console.error(`Failed to get presigned URL for section ${sec.id}:`, err);
+        }
+
+        return { ...sec, image_url: url };
+      }),
+    );
+
+    return { announcements, sections: sectionsWithUrls };
   }
 }
