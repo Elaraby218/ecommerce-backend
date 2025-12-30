@@ -1,17 +1,23 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { Role } from '@prisma/client';
+import { EmailService } from '../common/email.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private emailService: EmailService,
   ) {}
+
+  private generateCode(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
 
   async validateUser(email: string, pass: string): Promise<any> {
     const user = await this.prisma.user.findUnique({ where: { email } });
@@ -76,12 +82,73 @@ export class AuthService {
         email: registerDto.email,
         full_name: registerDto.fullName,
         password_hash,
+        email_verified: false,
       },
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // generate code & expiry (15 minutes)
+    const code = this.generateCode();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        email_verification_code: code,
+        email_verification_expires_at: expiresAt,
+      },
+    });
+
+    // send email
+    await this.emailService.sendVerificationEmail(user.email, code);
+
+    // respond with minimal user data (do not auto-login)
     const { password_hash: _, ...result } = user;
-    return result;
+    return { message: 'Verification code sent to email', user: result };
+  }
+
+  async sendVerificationCode(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.email_verified) return { message: 'Email already verified' };
+
+    const code = this.generateCode();
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.prisma.user.update({
+      where: { email },
+      data: { email_verification_code: code, email_verification_expires_at: expiresAt },
+    });
+
+    await this.emailService.sendVerificationEmail(email, code);
+    return { message: 'Verification code sent' };
+  }
+
+  async verifyEmail(email: string, code: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.email_verified) return this.login(user);
+
+    if (!user.email_verification_code || !user.email_verification_expires_at) {
+      throw new BadRequestException('No verification code found. Please request a new code.');
+    }
+
+    if (user.email_verification_expires_at < new Date()) {
+      throw new BadRequestException('Verification code expired. Please request a new code.');
+    }
+
+    if (user.email_verification_code !== code) {
+      throw new BadRequestException('Invalid verification code');
+    }
+
+    // mark verified and clear code
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { email_verified: true, email_verification_code: null, email_verification_expires_at: null, last_login_at: new Date() },
+    });
+
+    // return auth token and user info (complete login)
+    const fresh = await this.prisma.user.findUnique({ where: { id: user.id } });
+    return this.login(fresh);
   }
 
   async refreshToken(user: any) {

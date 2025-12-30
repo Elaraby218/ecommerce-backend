@@ -5,6 +5,8 @@ import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { SendVerificationDto } from './dto/send-verification.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 
@@ -17,6 +19,18 @@ export class AuthController {
   @ApiOperation({ summary: 'Register a new user' })
   async register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
+  }
+
+  @Post('send-verification')
+  @ApiOperation({ summary: 'Send or resend verification code to email' })
+  async sendVerification(@Body() dto: SendVerificationDto) {
+    return this.authService.sendVerificationCode(dto.email);
+  }
+
+  @Post('verify-email')
+  @ApiOperation({ summary: 'Verify email with code and complete login' })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.email, dto.code);
   }
 
   @Post('login')
