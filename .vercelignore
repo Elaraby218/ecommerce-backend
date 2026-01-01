@@ -1,17 +1,13 @@
 # Vercel Deployment - Exclude unnecessary files
+# Note: Source files (src/) must NOT be excluded as Vercel needs them to build
 
 # Tests
 test/
 coverage/
 *.spec.ts
 *.test.ts
-jest.config.js
-jest-e2e.json
 
-# Development files
-*.md
-!README.md
-ERD.md
+# Development/Documentation files
 erd-visualizer.html
 comprehensive-api-tester.html
 test-suite.js
@@ -19,9 +15,6 @@ swagger-init.js
 swagger_output.html
 decode-token.js
 verify-auth.js
-
-# Documentation
-docs/
 
 # Local database
 *.dump
@@ -44,14 +37,7 @@ uploads/
 .git/
 .gitignore
 
-# Environment (will be set in Vercel dashboard)
-.env
-.env.*
-
-# Build artifacts (will be rebuilt)
-dist/
-node_modules/
-
-# Prettier and ESLint
+# Prettier and ESLint config
 .prettierrc
 eslint.config.mjs
+
