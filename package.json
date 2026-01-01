@@ -22,14 +22,6 @@
     "postinstall": "prisma generate",
     "vercel-build": "prisma generate && npm run build"
   },
-  "vercel": {
-    "builds": [
-      {
-        "src": "api/index.js",
-        "use": "@vercel/node"
-      }
-    ]
-  },
   "engines": {
     "node": "20.x"
   },

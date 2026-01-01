@@ -2,8 +2,16 @@
   "version": 2,
   "builds": [
     {
-      "src": "package.json",
-      "use": "@vercel/node"
+      "src": "api/index.js",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": [
+          "dist/**",
+          "node_modules/@prisma/client/**",
+          "node_modules/.prisma/**",
+          "prisma/schema.prisma"
+        ]
+      }
     }
   ],
   "routes": [
