@@ -2,11 +2,14 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "runtime": "nodejs@24.0.0",
-      "maxDuration": 10
+      "runtime": "nodejs20.x",
+      "maxDuration": 60
     }
   },
   "routes": [
-    { "src": "/(.*)", "dest": "/api/index.js" }
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.js"
+    }
   ]
 }

@@ -1,0 +1,57 @@
+# Vercel Deployment - Exclude unnecessary files
+
+# Tests
+test/
+coverage/
+*.spec.ts
+*.test.ts
+jest.config.js
+jest-e2e.json
+
+# Development files
+*.md
+!README.md
+ERD.md
+erd-visualizer.html
+comprehensive-api-tester.html
+test-suite.js
+swagger-init.js
+swagger_output.html
+decode-token.js
+verify-auth.js
+
+# Documentation
+docs/
+
+# Local database
+*.dump
+docker-compose.yml
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+.temp/
+.tmp/
+uploads/
+
+# Git
+.git/
+.gitignore
+
+# Environment (will be set in Vercel dashboard)
+.env
+.env.*
+
+# Build artifacts (will be rebuilt)
+dist/
+node_modules/
+
+# Prettier and ESLint
+.prettierrc
+eslint.config.mjs

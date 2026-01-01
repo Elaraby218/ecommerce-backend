@@ -79,6 +79,87 @@ node test-suite.js
 
 ---
 
+## 🚀 Vercel Deployment
+
+### Prerequisites
+1. A Vercel account ([sign up here](https://vercel.com))
+2. PostgreSQL database (recommended: [Neon](https://neon.tech), [Supabase](https://supabase.com), or [Railway](https://railway.app))
+3. AWS S3 bucket or compatible storage (optional, for image uploads)
+
+### Required Environment Variables
+Configure these in your Vercel project settings:
+
+```bash
+# Database
+DATABASE_URL="postgresql://user:password@host:5432/dbname?schema=public"
+
+# JWT Authentication
+JWT_SECRET="your-super-secret-jwt-key-change-this-in-production"
+
+# S3 Storage (Optional - for image uploads)
+S3_REGION="us-east-1"
+S3_BUCKET="your-bucket-name"
+S3_ACCESS_KEY_ID="your-access-key"
+S3_SECRET_ACCESS_KEY="your-secret-key"
+S3_ENDPOINT="" # Optional: for MinIO or other S3-compatible services
+
+# Email (Optional - for verification emails)
+SMTP_ENABLED="false"
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="your-email@gmail.com"
+SMTP_PASS="your-app-password"
+SMTP_FROM="no-reply@yourdomain.com"
+
+# Environment
+NODE_ENV="production"
+```
+
+### Deployment Steps
+
+1. **Install Vercel CLI** (optional, for CLI deployment):
+```bash
+npm i -g vercel
+```
+
+2. **Deploy via Vercel Dashboard** (recommended):
+   - Push your code to GitHub/GitLab/Bitbucket
+   - Import the repository in Vercel
+   - Add environment variables in project settings
+   - Deploy automatically on push
+
+3. **Deploy via CLI**:
+```bash
+vercel --prod
+```
+
+4. **Run Database Migrations**:
+After first deployment, run migrations from your local machine:
+```bash
+# Set DATABASE_URL to your production database
+npx prisma db push
+```
+
+### Troubleshooting
+
+**Build Fails with "Cannot find module '@prisma/client'"**
+- Solution: The `postinstall` script should handle this automatically. If it persists, check that `prisma` is in `dependencies`, not `devDependencies`.
+
+**Database Connection Timeout**
+- Solution: Ensure your DATABASE_URL includes connection pooling parameters:
+  ```
+  DATABASE_URL="postgresql://user:pass@host/db?connection_limit=1&pool_timeout=10"
+  ```
+
+**Function Timeout (60s limit exceeded)**
+- Solution: Optimize slow queries or upgrade to Vercel Pro for longer timeouts.
+
+**S3 Operations Fail**
+- Solution: Verify S3 credentials are set in Vercel environment variables. The app will start without S3, but image uploads will fail.
+
+---
+
 ## 📄 Documentation Files
 - [ERD.md](file:///z:/al7arifa%20Freelance/online%20Market%20-%20backend/ecommerce-backend/ERD.md) - Mermaid diagram of the database.
 - [project_analysis.md](file:///C:/Users/Administrator/.gemini/antigravity/brain/09d48536-0ccf4210-a538-8fd8ac54723b/project_analysis.md) - Deep dive into architecture.

@@ -15,8 +15,18 @@ export class S3Service {
     const accessKeyId = process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID;
     const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY;
 
+    // Only throw error if S3 is actually being used (not during build time)
     if (!accessKeyId || !secretAccessKey) {
-      throw new InternalServerErrorException('S3 credentials not configured (S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY)');
+      console.warn('S3 credentials not configured. S3 operations will fail at runtime if attempted.');
+      // Initialize with dummy credentials to prevent build failures
+      this.client = new S3Client({
+        region,
+        credentials: {
+          accessKeyId: 'dummy',
+          secretAccessKey: 'dummy',
+        },
+      });
+      return;
     }
 
     this.client = new S3Client({
