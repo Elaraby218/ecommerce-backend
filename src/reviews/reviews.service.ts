@@ -87,6 +87,7 @@ export class ReviewsService {
             id: true,
             name_en: true,
             name_ar: true,
+            currency: true,
             images: {
               orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
               select: { id: true, url: true, is_primary: true, display_order: true },
@@ -184,7 +185,7 @@ export class ReviewsService {
       where: status ? { status } : undefined,
       include: {
         user: { select: { id: true, full_name: true, email: true } },
-        product: { select: { id: true, name_en: true, name_ar: true } },
+        product: { select: { id: true, name_en: true, name_ar: true, currency: true } },
       },
       orderBy: { created_at: 'desc' },
     });

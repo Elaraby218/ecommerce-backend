@@ -11,7 +11,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         },
       },
       // Optimize for serverless environments
-      log: process.env.NODE_ENV === 'production' ? ['error', 'warn'] : ['query', 'error', 'warn'],
+      log: ['error', 'warn'],
     });
   }
 

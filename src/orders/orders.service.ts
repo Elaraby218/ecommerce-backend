@@ -18,14 +18,20 @@ export class OrdersService {
       throw new BadRequestException('Cart is empty');
     }
 
-    // 2. Calculate Total
+    // 2. Calculate Total and Check Currency Consistency
     let total = 0;
+    const orderCurrency = cart.items.length > 0 ? cart.items[0].product.currency : 'USD';
+    
     const orderItemsData = cart.items.map((item) => {
+      if (item.product.currency !== orderCurrency) {
+        throw new BadRequestException('Multiple currencies in same order are not supported');
+      }
       total += Number(item.product.price) * item.quantity;
       return {
         product_id: item.product_id,
         quantity: item.quantity,
         price_at_purchase: item.product.price,
+        currency: item.product.currency,
       };
     });
 
@@ -79,6 +85,7 @@ export class OrdersService {
           coupon_id: couponId,
           total_price: total,
           discount_amount: discountAmount,
+          currency: orderCurrency as any,
           order_status: 'PENDING',
           payment_status: isPaidInstantly ? 'PAID' : 'PENDING',
           status_history: {
@@ -93,6 +100,7 @@ export class OrdersService {
             create: {
               amount: finalAmount,
               payment_method: paymentMethod,
+              currency: orderCurrency as any,
               status: isPaidInstantly ? 'SUCCESS' : 'PENDING',
               transaction_reference: `SIM-${Date.now()}`,
             },

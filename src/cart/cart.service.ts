@@ -88,6 +88,7 @@ export class CartService {
           product_id: productId,
           quantity,
           price_snapshot: product.price,
+          currency: product.currency,
         },
       });
     }

@@ -52,6 +52,7 @@ export class ShipmentsService {
             id: true,
             order_status: true,
             created_at: true,
+            currency: true,
           },
         },
       },

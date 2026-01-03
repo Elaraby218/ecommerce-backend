@@ -1,6 +1,6 @@
 import { IsString, IsNotEmpty, IsOptional, IsNumber, IsInt, Min, IsEnum } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ProductStatus } from '@prisma/client';
+import { ProductStatus, Currency } from '@prisma/client';
 
 export class CreateProductDto {
   @ApiProperty()
@@ -33,6 +33,11 @@ export class CreateProductDto {
   @Min(0)
   @IsOptional()
   discount_price?: number;
+
+  @ApiPropertyOptional({ enum: Currency, default: Currency.USD })
+  @IsEnum(Currency)
+  @IsOptional()
+  currency?: Currency;
 
   @ApiProperty()
   @IsString()

@@ -132,6 +132,11 @@ enum ProductStatus {
   INACTIVE
 }
 
+enum Currency {
+  USD
+  EGP
+}
+
 model Product {
   id             Int           @id @default(autoincrement())
   name_en        String
@@ -145,6 +150,7 @@ model Product {
   category_id    Int
   subcategory_id Int
   status         ProductStatus @default(ACTIVE)
+  currency       Currency      @default(EGP)
   is_deleted     Boolean       @default(false) // Soft delete support
   created_at     DateTime      @default(now())
   updated_at     DateTime      @updatedAt
@@ -202,6 +208,7 @@ model CartItem {
   product_id     Int
   quantity       Int
   price_snapshot Decimal @db.Decimal(10, 2)
+  currency       Currency @default(USD)
 
   // Relations
   cart    Cart    @relation(fields: [cart_id], references: [id])
@@ -265,6 +272,7 @@ model Order {
   address_id      Int
   total_price     Decimal       @db.Decimal(10, 2)
   discount_amount Decimal       @default(0) @db.Decimal(10, 2)
+  currency        Currency      @default(USD)
   payment_status  PaymentStatus @default(PENDING)
   order_status    OrderStatus   @default(PENDING)
   coupon_id       Int?
@@ -288,6 +296,7 @@ model OrderItem {
   product_id        Int
   quantity          Int
   price_at_purchase Decimal @db.Decimal(10, 2)
+  currency          Currency @default(USD)
 
   // Relations
   order   Order   @relation(fields: [order_id], references: [id])
@@ -334,7 +343,7 @@ model Payment {
   order_id              Int
   payment_method        String
   amount                Decimal                  @db.Decimal(10, 2)
-  currency              String                   @default("USD")
+  currency              Currency                 @default(USD)
   status                PaymentTransactionStatus
   transaction_reference String?
   created_at            DateTime                 @default(now())
