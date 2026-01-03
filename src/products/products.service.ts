@@ -288,6 +288,21 @@ export class ProductsService {
     });
   }
 
+  async getProductStats() {
+    const [active, inactive, retired] = await Promise.all([
+      this.prisma.product.count({ where: { is_deleted: false, status: 'ACTIVE' } }),
+      this.prisma.product.count({ where: { is_deleted: false, status: 'INACTIVE' } }),
+      this.prisma.product.count({ where: { is_deleted: true } }),
+    ]);
+
+    return {
+      total: active + inactive,
+      active,
+      inactive,
+      retired,
+    };
+  }
+
   async remove(id: number) {
     return this.prisma.product.update({
       where: { id },

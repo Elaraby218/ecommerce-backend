@@ -68,6 +68,15 @@ export class ProductsController {
 
   // --- Admin Endpoints ---
 
+  @Get('admin/products/stats')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get Product Statistics (Active, Inactive, Retired)' })
+  getProductStats() {
+    return this.productsService.getProductStats();
+  }
+
   @Get('admin/products')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
