@@ -56,6 +56,8 @@ export class PaymentsService {
         return PaymentStatus.FAILED;
       case PaymentTransactionStatus.PENDING:
         return PaymentStatus.PENDING;
+      case PaymentTransactionStatus.REFUNDED:
+        return PaymentStatus.REFUNDED;
       default:
         return PaymentStatus.PENDING;
     }

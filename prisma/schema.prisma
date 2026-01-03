@@ -336,6 +336,7 @@ enum PaymentTransactionStatus {
   SUCCESS
   FAILED
   PENDING
+  REFUNDED
 }
 
 model Payment {
