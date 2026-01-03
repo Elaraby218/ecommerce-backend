@@ -83,6 +83,8 @@ export class ProductsService {
   }
 
   async findAllPublic(filters?: {
+    page?: number;
+    limit?: number;
     category?: number;
     subcategory?: number;
     minPrice?: number;
@@ -90,6 +92,9 @@ export class ProductsService {
     brand?: string;
     status?: string;
   }) {
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 20;
+    const skip = (page - 1) * limit;
     const where: any = { is_deleted: false, status: 'ACTIVE' };
 
     // Apply filters
@@ -111,20 +116,25 @@ export class ProductsService {
       where.status = filters.status;
     }
 
-    const products = await this.prisma.product.findMany({
-      where,
-      include: {
-        category: true,
-        subcategory: true,
-        inventory: true,
-        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
-        reviews: { where: { status: 'APPROVED' } },
-        attributes: true,
-      },
-    });
+    const [total, products] = await Promise.all([
+      this.prisma.product.count({ where }),
+      this.prisma.product.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          category: true,
+          subcategory: true,
+          inventory: true,
+          images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+          reviews: { where: { status: 'APPROVED' } },
+          attributes: true,
+        },
+        orderBy: { created_at: 'desc' },
+      })
+    ]);
 
-    // Calculate average rating and map URLs for each product
-    return Promise.all(products.map(async (product) => {
+    const data = await Promise.all(products.map(async (product) => {
       const mapped = await this.mapProductWithUrls(product);
       return {
         ...mapped,
@@ -134,45 +144,87 @@ export class ProductsService {
         review_count: product.reviews.length,
       };
     }));
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      }
+    };
   }
 
-  async findAllAdmin() {
-    const products = await this.prisma.product.findMany({
-      include: {
-        category: true,
-        subcategory: true,
-        inventory: true,
-        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
-        reviews: true,
-        attributes: true,
-      },
-      orderBy: { created_at: 'desc' },
-    });
+  async findAllAdmin(page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+    const [total, products] = await Promise.all([
+      this.prisma.product.count(),
+      this.prisma.product.findMany({
+        skip,
+        take: limit,
+        include: {
+          category: true,
+          subcategory: true,
+          inventory: true,
+          images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+          reviews: true,
+          attributes: true,
+        },
+        orderBy: { created_at: 'desc' },
+      })
+    ]);
 
-    return Promise.all(products.map(product => this.mapProductWithUrls(product)));
+    const data = await Promise.all(products.map(product => this.mapProductWithUrls(product)));
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      }
+    };
   }
 
-  async search(query: string) {
-    const products = await this.prisma.product.findMany({
-      where: {
-        is_deleted: false,
-        status: 'ACTIVE',
-        OR: [
-          { name_en: { contains: query, mode: 'insensitive' } },
-          { name_ar: { contains: query, mode: 'insensitive' } },
-          { description_en: { contains: query, mode: 'insensitive' } },
-          { sku: { contains: query, mode: 'insensitive' } },
-        ],
-      },
-      include: { 
-        inventory: true,
-        category: true,
-        subcategory: true,
-        images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
-      },
-    });
+  async search(query: string, page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+    const where = {
+      is_deleted: false,
+      status: 'ACTIVE',
+      OR: [
+        { name_en: { contains: query, mode: 'insensitive' } },
+        { name_ar: { contains: query, mode: 'insensitive' } },
+        { description_en: { contains: query, mode: 'insensitive' } },
+        { sku: { contains: query, mode: 'insensitive' } },
+      ],
+    } as any; // Cast to any to avoid complex nested recursive type errors with OR
 
-    return Promise.all(products.map(product => this.mapProductWithUrls(product)));
+    const [total, products] = await Promise.all([
+      this.prisma.product.count({ where }),
+      this.prisma.product.findMany({
+        where,
+        skip,
+        take: limit,
+        include: { 
+          inventory: true,
+          category: true,
+          subcategory: true,
+          images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+        },
+      })
+    ]);
+
+    const data = await Promise.all(products.map(product => this.mapProductWithUrls(product)));
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      }
+    };
   }
 
   async findOne(id: number) {

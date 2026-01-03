@@ -16,7 +16,9 @@ export class ProductsController {
   // --- Public Endpoints ---
 
   @Get('products')
-  @ApiOperation({ summary: 'Get all products with optional filters' })
+  @ApiOperation({ summary: 'Get all products with pagination and filters' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 20)' })
   @ApiQuery({ name: 'category', required: false })
   @ApiQuery({ name: 'subcategory', required: false })
   @ApiQuery({ name: 'minPrice', required: false })
@@ -24,6 +26,8 @@ export class ProductsController {
   @ApiQuery({ name: 'brand', required: false })
   @ApiQuery({ name: 'status', required: false })
   findAll(
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '20',
     @Query('category') category?: string,
     @Query('subcategory') subcategory?: string,
     @Query('minPrice') minPrice?: string,
@@ -32,6 +36,8 @@ export class ProductsController {
     @Query('status') status?: string,
   ) {
     return this.productsService.findAllPublic({
+      page: parseInt(page),
+      limit: parseInt(limit),
       category: category ? parseInt(category) : undefined,
       subcategory: subcategory ? parseInt(subcategory) : undefined,
       minPrice: minPrice ? parseFloat(minPrice) : undefined,
@@ -42,10 +48,16 @@ export class ProductsController {
   }
 
   @Get('products/search')
-  @ApiOperation({ summary: 'Search products' })
+  @ApiOperation({ summary: 'Search products with pagination' })
   @ApiQuery({ name: 'q', required: true })
-  search(@Query('q') query: string) {
-    return this.productsService.search(query);
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 20)' })
+  search(
+    @Query('q') query: string,
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '20',
+  ) {
+    return this.productsService.search(query, parseInt(page), parseInt(limit));
   }
 
   @Get('products/:productId')
@@ -61,8 +73,13 @@ export class ProductsController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'List all products (Admin - includes deleted)' })
-  findAllAdmin() {
-    return this.productsService.findAllAdmin();
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 20)' })
+  findAllAdmin(
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '20',
+  ) {
+    return this.productsService.findAllAdmin(parseInt(page), parseInt(limit));
   }
 
   @Post('admin/products')
