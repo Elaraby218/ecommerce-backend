@@ -187,6 +187,59 @@ export class ProductsService {
     };
   }
 
+  async findDiscounted(page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+    const where = {
+      is_deleted: false,
+      status: 'ACTIVE',
+      discount_price: { not: null },
+    };
+
+    const [total, products] = await Promise.all([
+      this.prisma.product.count({ where }),
+      this.prisma.product.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          category: true,
+          subcategory: true,
+          inventory: true,
+          images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] },
+          reviews: { where: { status: 'APPROVED' } },
+          attributes: true,
+        },
+        orderBy: { created_at: 'desc' },
+      })
+    ]);
+
+    const data = await Promise.all(products.map(async (product) => {
+      const mapped = await this.mapProductWithUrls(product);
+      const discountPercentage = product.discount_price
+        ? Math.round(((Number(product.price) - Number(product.discount_price)) / Number(product.price)) * 100)
+        : 0;
+      
+      return {
+        ...mapped,
+        discount_percentage: discountPercentage,
+        average_rating: product.reviews.length > 0
+          ? Number((product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length).toFixed(1))
+          : 0,
+        review_count: product.reviews.length,
+      };
+    }));
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      }
+    };
+  }
+
   async search(query: string, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
     const where = {

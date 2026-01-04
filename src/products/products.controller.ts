@@ -60,6 +60,17 @@ export class ProductsController {
     return this.productsService.search(query, parseInt(page), parseInt(limit));
   }
 
+  @Get('products/discounted')
+  @ApiOperation({ summary: 'Get all products with discounts' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 20)' })
+  findDiscounted(
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '20',
+  ) {
+    return this.productsService.findDiscounted(parseInt(page), parseInt(limit));
+  }
+
   @Get('products/:productId')
   @ApiOperation({ summary: 'Get product details' })
   findOne(@Param('productId', ParseIntPipe) productId: number) {
