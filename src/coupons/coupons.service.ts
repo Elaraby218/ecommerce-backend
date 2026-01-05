@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { DiscountType } from '@prisma/client';
@@ -54,9 +58,12 @@ export class CouponsService {
     if (!coupon) throw new NotFoundException('Coupon not found');
 
     const updateData: any = {};
-    if (dto.discount_value !== undefined) updateData.discount_value = dto.discount_value;
-    if (dto.min_order_value !== undefined) updateData.min_order_value = dto.min_order_value;
-    if (dto.max_discount !== undefined) updateData.max_discount = dto.max_discount;
+    if (dto.discount_value !== undefined)
+      updateData.discount_value = dto.discount_value;
+    if (dto.min_order_value !== undefined)
+      updateData.min_order_value = dto.min_order_value;
+    if (dto.max_discount !== undefined)
+      updateData.max_discount = dto.max_discount;
     if (dto.usage_limit !== undefined) updateData.usage_limit = dto.usage_limit;
     if (dto.start_date) updateData.start_date = new Date(dto.start_date);
     if (dto.end_date) updateData.end_date = new Date(dto.end_date);
@@ -81,7 +88,8 @@ export class CouponsService {
     });
 
     if (!coupon) throw new NotFoundException('Invalid coupon code');
-    if (!coupon.is_active) throw new BadRequestException('Coupon is not active');
+    if (!coupon.is_active)
+      throw new BadRequestException('Coupon is not active');
 
     const now = new Date();
     if (now < coupon.start_date) {

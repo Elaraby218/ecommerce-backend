@@ -20,7 +20,12 @@ import { AuthGuard } from '@nestjs/passport';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role, ReviewStatus } from '@prisma/client';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 
 @ApiTags('15. Reviews & Ratings')
 @Controller()
@@ -74,7 +79,10 @@ export class ReviewsController {
   @UseGuards(AuthGuard('jwt'))
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete my review' })
-  deleteMyReview(@Request() req, @Param('reviewId', ParseIntPipe) reviewId: number) {
+  deleteMyReview(
+    @Request() req,
+    @Param('reviewId', ParseIntPipe) reviewId: number,
+  ) {
     return this.reviewsService.deleteMyReview(req.user.id, reviewId);
   }
 

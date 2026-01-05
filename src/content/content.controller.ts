@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { ContentService } from './content.service';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
 import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
@@ -37,7 +47,10 @@ export class ContentController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Update Announcement' })
-  updateAnn(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateAnnouncementDto) {
+  updateAnn(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAnnouncementDto,
+  ) {
     return this.contentService.updateAnnouncement(id, dto);
   }
 
@@ -64,7 +77,8 @@ export class ContentController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Create Homepage Section' })
-  createSec(@Body() body: any) { // Typed to any for speed, ideally DTO
+  createSec(@Body() body: any) {
+    // Typed to any for speed, ideally DTO
     return this.contentService.createSection(body);
   }
 
@@ -95,7 +109,11 @@ export class ContentController {
     @Param('id', ParseIntPipe) id: number,
     @Body() body: { filename: string; mime: string },
   ) {
-    return this.contentService.getUploadPresignSection(id, body.filename, body.mime);
+    return this.contentService.getUploadPresignSection(
+      id,
+      body.filename,
+      body.mime,
+    );
   }
 
   @Post('admin/content/sections/:id/image/complete')

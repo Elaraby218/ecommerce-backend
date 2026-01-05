@@ -23,6 +23,8 @@ describe('EmailService manual test', () => {
 
     // This test will attempt to send via SMTP when SMTP_ENABLED=true and configured.
     // Otherwise EmailService falls back to a console log (no-op for delivery).
-    await expect(service.sendVerificationEmail(target, code)).resolves.not.toThrow();
+    await expect(
+      service.sendVerificationEmail(target, code),
+    ).resolves.not.toThrow();
   });
 });

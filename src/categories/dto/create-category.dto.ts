@@ -1,4 +1,11 @@
-import { IsString, IsNotEmpty, IsOptional, IsInt, IsEnum, IsUrl } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsInt,
+  IsEnum,
+  IsUrl,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VisibilityStatus } from '@prisma/client';
 
@@ -33,7 +40,10 @@ export class CreateCategoryDto {
   @IsOptional()
   display_order?: number;
 
-  @ApiPropertyOptional({ enum: VisibilityStatus, default: VisibilityStatus.VISIBLE })
+  @ApiPropertyOptional({
+    enum: VisibilityStatus,
+    default: VisibilityStatus.VISIBLE,
+  })
   @IsEnum(VisibilityStatus)
   @IsOptional()
   status?: VisibilityStatus;
@@ -55,7 +65,10 @@ export class CreateSubcategoryDto {
   @IsNotEmpty()
   name_ar: string;
 
-  @ApiPropertyOptional({ enum: VisibilityStatus, default: VisibilityStatus.VISIBLE })
+  @ApiPropertyOptional({
+    enum: VisibilityStatus,
+    default: VisibilityStatus.VISIBLE,
+  })
   @IsEnum(VisibilityStatus)
   @IsOptional()
   status?: VisibilityStatus;

@@ -13,7 +13,11 @@ export class CreateShipmentDto {
   @IsString()
   carrier?: string;
 
-  @ApiProperty({ enum: ShipmentStatus, description: 'Shipment status', default: 'PENDING' })
+  @ApiProperty({
+    enum: ShipmentStatus,
+    description: 'Shipment status',
+    default: 'PENDING',
+  })
   @IsOptional()
   @IsEnum(ShipmentStatus)
   status?: ShipmentStatus;

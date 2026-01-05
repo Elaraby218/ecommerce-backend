@@ -1,4 +1,12 @@
-import { IsString, IsEnum, IsNumber, IsOptional, IsBoolean, IsDateString, Min } from 'class-validator';
+import {
+  IsString,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsBoolean,
+  IsDateString,
+  Min,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DiscountType } from '@prisma/client';
 
@@ -22,7 +30,9 @@ export class CreateCouponDto {
   @Min(0)
   min_order_value?: number;
 
-  @ApiPropertyOptional({ description: 'Maximum discount amount (for percentage)' })
+  @ApiPropertyOptional({
+    description: 'Maximum discount amount (for percentage)',
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)

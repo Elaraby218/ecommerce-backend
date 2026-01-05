@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadImageDto } from './dto/upload-image.dto';
 import { UpdateImageDto } from './dto/update-image.dto';
@@ -11,7 +15,10 @@ import { S3Service } from '../storage/s3.service';
 export class ProductImagesService {
   private readonly uploadDir = path.join(process.cwd(), 'uploads', 'products');
 
-  constructor(private prisma: PrismaService, private s3: S3Service) {
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {
     this.ensureUploadDir();
   }
 
@@ -25,14 +32,24 @@ export class ProductImagesService {
 
   // presign flow: client obtains presigned PUT URL, uploads directly to S3, then calls complete
   async getUploadPresign(productId: number, filename: string, mime: string) {
-    const product = await this.prisma.product.findUnique({ where: { id: productId } });
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+    });
     if (!product) throw new NotFoundException('Product not found');
     const key = `products/${productId}/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
     const url = await this.s3.getPresignedPut(key, mime, 300);
     return { uploadUrl: url, key, expiresIn: 300 };
   }
 
-  async completeImageUpload(productId: number, dto: UploadImageDto & { key: string; filename: string; mime: string; size: number }) {
+  async completeImageUpload(
+    productId: number,
+    dto: UploadImageDto & {
+      key: string;
+      filename: string;
+      mime: string;
+      size: number;
+    },
+  ) {
     // If this is set as primary, unset other primary images
     if (dto.is_primary) {
       await this.prisma.productImage.updateMany({
@@ -56,7 +73,9 @@ export class ProductImagesService {
   }
 
   async getImage(imageId: number) {
-    const image = await this.prisma.productImage.findUnique({ where: { id: imageId } });
+    const image = await this.prisma.productImage.findUnique({
+      where: { id: imageId },
+    });
     if (!image) throw new NotFoundException('Image not found');
     if (image.url && !image.url.startsWith('/uploads/')) {
       const presigned = await this.s3.getPresignedGet(image.url, 300);

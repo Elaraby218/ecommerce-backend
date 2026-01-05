@@ -1,4 +1,12 @@
-import { Controller, Get, Param, Patch, Body, UseGuards, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Body,
+  UseGuards,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -30,7 +38,9 @@ export class InventoryController {
   @Patch(':productId/increase')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Increase stock' })
-  @ApiBody({ schema: { type: 'object', properties: { amount: { type: 'number' } } } })
+  @ApiBody({
+    schema: { type: 'object', properties: { amount: { type: 'number' } } },
+  })
   increase(
     @Param('productId', ParseIntPipe) productId: number,
     @Body('amount') amount: number,
@@ -41,7 +51,9 @@ export class InventoryController {
   @Patch(':productId/decrease')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Decrease stock' })
-  @ApiBody({ schema: { type: 'object', properties: { amount: { type: 'number' } } } })
+  @ApiBody({
+    schema: { type: 'object', properties: { amount: { type: 'number' } } },
+  })
   decrease(
     @Param('productId', ParseIntPipe) productId: number,
     @Body('amount') amount: number,
@@ -52,7 +64,9 @@ export class InventoryController {
   @Patch(':productId/threshold')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Update min stock threshold' })
-  @ApiBody({ schema: { type: 'object', properties: { threshold: { type: 'number' } } } })
+  @ApiBody({
+    schema: { type: 'object', properties: { threshold: { type: 'number' } } },
+  })
   updateThreshold(
     @Param('productId', ParseIntPipe) productId: number,
     @Body('threshold') threshold: number,

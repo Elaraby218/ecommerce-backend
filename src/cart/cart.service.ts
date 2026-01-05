@@ -4,37 +4,44 @@ import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class CartService {
-  constructor(private prisma: PrismaService, private s3: S3Service) {}
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {}
 
   async getCart(userId: number) {
     let cart = await this.prisma.cart.findUnique({
       where: { user_id: userId },
-      include: { 
-        items: { 
-          include: { 
+      include: {
+        items: {
+          include: {
             product: {
               include: {
-                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-              }
-            } 
-          } 
-        } 
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
       },
     });
 
     if (!cart) {
       cart = await this.prisma.cart.create({
         data: { user_id: userId },
-        include: { 
-          items: { 
-            include: { 
+        include: {
+          items: {
+            include: {
               product: {
                 include: {
-                  images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-                }
-              } 
-            } 
-          } 
+                  images: {
+                    orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                  },
+                },
+              },
+            },
+          },
         },
       });
     }
@@ -48,11 +55,11 @@ export class CartService {
             (item.product as any).images.map(async (img: any) => ({
               ...img,
               url: await this.mapImageUrl(img.url),
-            }))
+            })),
           ),
         };
         return { ...item, product: mappedProduct };
-      })
+      }),
     );
 
     return { ...cart, items: mappedItems };
@@ -71,10 +78,14 @@ export class CartService {
 
   async addToCart(userId: number, productId: number, quantity: number) {
     const cart = await this.getCart(userId);
-    const product = await this.prisma.product.findUnique({ where: { id: productId } });
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+    });
     if (!product) throw new NotFoundException('Product not found');
 
-    const existingItem = cart.items.find((item) => item.product_id === productId);
+    const existingItem = cart.items.find(
+      (item) => item.product_id === productId,
+    );
 
     if (existingItem) {
       return this.prisma.cartItem.update({
@@ -96,8 +107,10 @@ export class CartService {
 
   async updateItemQuantity(userId: number, itemId: number, quantity: number) {
     const cart = await this.getCart(userId);
-    const item = await this.prisma.cartItem.findUnique({ where: { id: itemId } });
-    
+    const item = await this.prisma.cartItem.findUnique({
+      where: { id: itemId },
+    });
+
     if (!item || item.cart_id !== cart.id) {
       throw new NotFoundException('Item not found in your cart');
     }
@@ -114,8 +127,10 @@ export class CartService {
 
   async removeItem(userId: number, itemId: number) {
     const cart = await this.getCart(userId);
-    const item = await this.prisma.cartItem.findUnique({ where: { id: itemId } });
-    
+    const item = await this.prisma.cartItem.findUnique({
+      where: { id: itemId },
+    });
+
     if (!item || item.cart_id !== cart.id) {
       throw new NotFoundException('Item not found in your cart');
     }

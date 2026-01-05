@@ -3,20 +3,19 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaymentTransactionStatus } from '@prisma/client';
 
 export class UpdatePaymentStatusDto {
-  @ApiProperty({ 
+  @ApiProperty({
     enum: PaymentTransactionStatus,
     description: 'New payment transaction status',
-    example: 'SUCCESS'
+    example: 'SUCCESS',
   })
   @IsEnum(PaymentTransactionStatus)
   status: PaymentTransactionStatus;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Optional note/reason for the status change',
-    example: 'Payment confirmed via wire transfer'
+    example: 'Payment confirmed via wire transfer',
   })
   @IsString()
   @IsOptional()
   note?: string;
 }
-

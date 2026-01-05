@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateShipmentDto } from './dto/create-shipment.dto';
 import { UpdateShipmentDto } from './dto/update-shipment.dto';
@@ -58,7 +62,8 @@ export class ShipmentsService {
       },
     });
 
-    if (!shipment) throw new NotFoundException('Shipment not found for this order');
+    if (!shipment)
+      throw new NotFoundException('Shipment not found for this order');
     return shipment;
   }
 

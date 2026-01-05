@@ -5,6 +5,6 @@ import { S3Service } from '../storage/s3.service';
 
 @Module({
   providers: [ContentService, S3Service],
-  controllers: [ContentController]
+  controllers: [ContentController],
 })
 export class ContentModule {}

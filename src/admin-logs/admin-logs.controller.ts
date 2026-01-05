@@ -18,7 +18,9 @@ export class AdminLogsController {
   @ApiOperation({ summary: 'Get Admin Activity Logs' })
   async findAll() {
     return this.prisma.adminLog.findMany({
-      include: { admin: { select: { id: true, full_name: true, email: true } } },
+      include: {
+        admin: { select: { id: true, full_name: true, email: true } },
+      },
       orderBy: { created_at: 'desc' },
     });
   }

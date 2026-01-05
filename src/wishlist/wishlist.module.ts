@@ -5,6 +5,6 @@ import { S3Service } from '../storage/s3.service';
 
 @Module({
   providers: [WishlistService, S3Service],
-  controllers: [WishlistController]
+  controllers: [WishlistController],
 })
 export class WishlistModule {}

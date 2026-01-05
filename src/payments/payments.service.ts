@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaymentTransactionStatus, PaymentStatus } from '@prisma/client';
 
@@ -12,43 +16,52 @@ export class PaymentsService {
       orderBy: { created_at: 'desc' },
     });
   }
-  
+
   async findOne(id: number) {
     return this.prisma.payment.findUnique({ where: { id } });
   }
 
   async initiatePayment(userId: number, orderId: number, method: string) {
-      // 1. Verify Order belongs to user
-      const order = await this.prisma.order.findUnique({ where: { id: orderId } });
-      if (!order || order.user_id !== userId) throw new BadRequestException('Invalid Order');
+    // 1. Verify Order belongs to user
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+    });
+    if (!order || order.user_id !== userId)
+      throw new BadRequestException('Invalid Order');
 
-      // 2. Create Payment Record (Pending)
-      // In real app, call Stripe API here to get client_secret
-      const payment = await this.prisma.payment.create({
-          data: {
-              order_id: orderId,
-              amount: order.total_price,
-              payment_method: method,
-              status: 'PENDING',
-              transaction_reference: `TXN-${Date.now()}`
-          }
-      });
-      
-      return { payment_id: payment.id, status: 'PENDING', message: 'Payment Initiated' };
+    // 2. Create Payment Record (Pending)
+    // In real app, call Stripe API here to get client_secret
+    const payment = await this.prisma.payment.create({
+      data: {
+        order_id: orderId,
+        amount: order.total_price,
+        payment_method: method,
+        status: 'PENDING',
+        transaction_reference: `TXN-${Date.now()}`,
+      },
+    });
+
+    return {
+      payment_id: payment.id,
+      status: 'PENDING',
+      message: 'Payment Initiated',
+    };
   }
 
   async getStatus(orderId: number) {
-      const payment = await this.prisma.payment.findFirst({
-        where: { order_id: orderId },
-        orderBy: { created_at: 'desc' }
-      });
-      return payment ? { status: payment.status } : { status: 'NOT_FOUND' };
+    const payment = await this.prisma.payment.findFirst({
+      where: { order_id: orderId },
+      orderBy: { created_at: 'desc' },
+    });
+    return payment ? { status: payment.status } : { status: 'NOT_FOUND' };
   }
 
   /**
    * Maps PaymentTransactionStatus to PaymentStatus for Order
    */
-  private mapToOrderPaymentStatus(status: PaymentTransactionStatus): PaymentStatus {
+  private mapToOrderPaymentStatus(
+    status: PaymentTransactionStatus,
+  ): PaymentStatus {
     switch (status) {
       case PaymentTransactionStatus.SUCCESS:
         return PaymentStatus.PAID;
@@ -67,7 +80,11 @@ export class PaymentsService {
    * Admin endpoint to update payment status
    * Updates both the Payment record and the related Order's payment_status
    */
-  async updateStatus(paymentId: number, status: PaymentTransactionStatus, note?: string) {
+  async updateStatus(
+    paymentId: number,
+    status: PaymentTransactionStatus,
+    note?: string,
+  ) {
     // 1. Verify payment exists
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },

@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Body,
+  UseGuards,
+  Request,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -11,16 +21,25 @@ import { UpdatePaymentStatusDto } from './dto/update-payment-status.dto';
 @Controller()
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
-  
+
   // --- User ---
 
   @Post('payments/initiate')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Initiate Payment' })
-  @ApiBody({ schema: { type: 'object', properties: { orderId: { type: 'number' }, method: { type: 'string' } } } })
-  initiate(@Request() req, @Body() body: { orderId: number, method: string }) {
-    return this.paymentsService.initiatePayment(req.user.id, body.orderId, body.method);
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { orderId: { type: 'number' }, method: { type: 'string' } },
+    },
+  })
+  initiate(@Request() req, @Body() body: { orderId: number; method: string }) {
+    return this.paymentsService.initiatePayment(
+      req.user.id,
+      body.orderId,
+      body.method,
+    );
   }
 
   @Get('payments/status/:orderId')

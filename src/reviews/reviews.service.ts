@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../storage/s3.service';
 import { CreateReviewDto } from './dto/create-review.dto';
@@ -7,7 +12,10 @@ import { ReviewStatus, OrderStatus } from '@prisma/client';
 
 @Injectable()
 export class ReviewsService {
-  constructor(private prisma: PrismaService, private s3: S3Service) {}
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {}
 
   async createReview(userId: number, productId: number, dto: CreateReviewDto) {
     // Verify product exists
@@ -28,7 +36,9 @@ export class ReviewsService {
     });
 
     if (!hasPurchased) {
-      throw new BadRequestException('You can only review products that verify as purchased and delivered.');
+      throw new BadRequestException(
+        'You can only review products that verify as purchased and delivered.',
+      );
     }
 
     // Check if user already reviewed this product
@@ -67,9 +77,10 @@ export class ReviewsService {
     });
 
     // Calculate average rating
-    const avgRating = reviews.length > 0
-      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-      : 0;
+    const avgRating =
+      reviews.length > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+        : 0;
 
     return {
       reviews,
@@ -90,7 +101,12 @@ export class ReviewsService {
             currency: true,
             images: {
               orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
-              select: { id: true, url: true, is_primary: true, display_order: true },
+              select: {
+                id: true,
+                url: true,
+                is_primary: true,
+                display_order: true,
+              },
             },
           },
         },
@@ -98,7 +114,10 @@ export class ReviewsService {
       orderBy: { created_at: 'desc' },
     });
 
-    const expires = parseInt(process.env.SIGNED_URL_EXPIRES_SECONDS || '3600', 10);
+    const expires = parseInt(
+      process.env.SIGNED_URL_EXPIRES_SECONDS || '3600',
+      10,
+    );
 
     // Convert stored image keys (or old presigned URLs) into fresh presigned URLs
     await Promise.all(
@@ -110,7 +129,8 @@ export class ReviewsService {
           imgs.map(async (img) => {
             if (!img.url) return;
             try {
-              const looksLikePresigned = img.url.includes('X-Amz-') || img.url.includes('x-amz-');
+              const looksLikePresigned =
+                img.url.includes('X-Amz-') || img.url.includes('x-amz-');
               if (!img.url.startsWith('http') || looksLikePresigned) {
                 let key: string | undefined = undefined;
 
@@ -121,7 +141,10 @@ export class ReviewsService {
                   const idx = img.url.indexOf(marker);
                   if (idx !== -1) {
                     key = img.url.substring(idx + marker.length).split('?')[0];
-                    if (process.env.S3_BUCKET && key.startsWith(process.env.S3_BUCKET + '/')) {
+                    if (
+                      process.env.S3_BUCKET &&
+                      key.startsWith(process.env.S3_BUCKET + '/')
+                    ) {
                       key = key.substring(process.env.S3_BUCKET.length + 1);
                     }
                   }
@@ -133,7 +156,10 @@ export class ReviewsService {
                 }
               }
             } catch (err) {
-              console.error(`Failed to get presigned URL for product image ${img.id}:`, err);
+              console.error(
+                `Failed to get presigned URL for product image ${img.id}:`,
+                err,
+              );
             }
           }),
         );
@@ -185,7 +211,9 @@ export class ReviewsService {
       where: status ? { status } : undefined,
       include: {
         user: { select: { id: true, full_name: true, email: true } },
-        product: { select: { id: true, name_en: true, name_ar: true, currency: true } },
+        product: {
+          select: { id: true, name_en: true, name_ar: true, currency: true },
+        },
       },
       orderBy: { created_at: 'desc' },
     });

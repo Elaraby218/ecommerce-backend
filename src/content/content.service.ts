@@ -6,11 +6,16 @@ import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
 
 @Injectable()
 export class ContentService {
-  constructor(private prisma: PrismaService, private s3: S3Service) {}
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {}
 
   // --- Announcements ---
   async getActiveAnnouncements() {
-    return this.prisma.homepageAnnouncement.findMany({ where: { is_active: true } });
+    return this.prisma.homepageAnnouncement.findMany({
+      where: { is_active: true },
+    });
   }
 
   async findAllAnnouncements() {
@@ -22,7 +27,10 @@ export class ContentService {
   }
 
   async updateAnnouncement(id: number, dto: UpdateAnnouncementDto) {
-    return this.prisma.homepageAnnouncement.update({ where: { id }, data: dto });
+    return this.prisma.homepageAnnouncement.update({
+      where: { id },
+      data: dto,
+    });
   }
 
   async removeAnnouncement(id: number) {
@@ -30,11 +38,11 @@ export class ContentService {
   }
 
   // --- Sections (Stub for now as user asked for code) ---
-  
+
   async createSection(data: any) {
     return this.prisma.homepageSection.create({ data });
   }
-  
+
   async updateSection(id: number, data: any) {
     return this.prisma.homepageSection.update({ where: { id }, data });
   }
@@ -48,7 +56,10 @@ export class ContentService {
     return { uploadUrl: url, key, expiresIn: 300 };
   }
 
-  async completeSectionImageUpload(id: number, payload: { key: string; filename: string; mime: string; size: number }) {
+  async completeSectionImageUpload(
+    id: number,
+    payload: { key: string; filename: string; mime: string; size: number },
+  ) {
     const sec = await this.prisma.homepageSection.findUnique({ where: { id } });
     if (!sec) throw new NotFoundException('Homepage Section not found');
 
@@ -67,7 +78,7 @@ export class ContentService {
       },
     });
   }
-  
+
   async removeSection(id: number) {
     return this.prisma.homepageSection.delete({ where: { id } });
   }
@@ -78,7 +89,10 @@ export class ContentService {
       orderBy: { display_order: 'asc' },
     });
 
-    const expires = parseInt(process.env.SIGNED_URL_EXPIRES_SECONDS || '3600', 10);
+    const expires = parseInt(
+      process.env.SIGNED_URL_EXPIRES_SECONDS || '3600',
+      10,
+    );
 
     const sectionsWithUrls = await Promise.all(
       sections.map(async (sec) => {
@@ -86,7 +100,8 @@ export class ContentService {
 
         try {
           if (url) {
-            const looksLikePresigned = url.includes('X-Amz-') || url.includes('x-amz-');
+            const looksLikePresigned =
+              url.includes('X-Amz-') || url.includes('x-amz-');
 
             if (!url.startsWith('http') || looksLikePresigned) {
               let key: string | undefined = undefined;
@@ -98,7 +113,10 @@ export class ContentService {
                 const idx = url.indexOf(marker);
                 if (idx !== -1) {
                   key = url.substring(idx + marker.length).split('?')[0];
-                  if (process.env.S3_BUCKET && key.startsWith(process.env.S3_BUCKET + '/')) {
+                  if (
+                    process.env.S3_BUCKET &&
+                    key.startsWith(process.env.S3_BUCKET + '/')
+                  ) {
                     key = key.substring(process.env.S3_BUCKET.length + 1);
                   }
                 }
@@ -110,7 +128,10 @@ export class ContentService {
             }
           }
         } catch (err) {
-          console.error(`Failed to get presigned URL for section ${sec.id}:`, err);
+          console.error(
+            `Failed to get presigned URL for section ${sec.id}:`,
+            err,
+          );
         }
 
         return { ...sec, image_url: url };
@@ -127,7 +148,10 @@ export class ContentService {
       orderBy: { display_order: 'asc' },
     });
 
-    const expires = parseInt(process.env.SIGNED_URL_EXPIRES_SECONDS || '3600', 10);
+    const expires = parseInt(
+      process.env.SIGNED_URL_EXPIRES_SECONDS || '3600',
+      10,
+    );
 
     // Generate presigned URLs for all section images
     const sectionsWithUrls = await Promise.all(
@@ -136,7 +160,8 @@ export class ContentService {
 
         try {
           if (url) {
-            const looksLikePresigned = url.includes('X-Amz-') || url.includes('x-amz-');
+            const looksLikePresigned =
+              url.includes('X-Amz-') || url.includes('x-amz-');
 
             if (!url.startsWith('http') || looksLikePresigned) {
               let key: string | undefined = undefined;
@@ -148,7 +173,10 @@ export class ContentService {
                 const idx = url.indexOf(marker);
                 if (idx !== -1) {
                   key = url.substring(idx + marker.length).split('?')[0];
-                  if (process.env.S3_BUCKET && key.startsWith(process.env.S3_BUCKET + '/')) {
+                  if (
+                    process.env.S3_BUCKET &&
+                    key.startsWith(process.env.S3_BUCKET + '/')
+                  ) {
                     key = key.substring(process.env.S3_BUCKET.length + 1);
                   }
                 }
@@ -160,7 +188,10 @@ export class ContentService {
             }
           }
         } catch (err) {
-          console.error(`Failed to get presigned URL for section ${sec.id}:`, err);
+          console.error(
+            `Failed to get presigned URL for section ${sec.id}:`,
+            err,
+          );
         }
 
         return { ...sec, image_url: url };

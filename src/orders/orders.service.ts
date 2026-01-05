@@ -1,17 +1,42 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus, ChangedBy, PaymentStatus } from '@prisma/client';
 import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class OrdersService {
-  constructor(private prisma: PrismaService, private s3: S3Service) {}
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {}
 
-  async create(userId: number, addressId: number, paymentMethod: string, couponCode?: string) {
+  async create(
+    userId: number,
+    addressId: number,
+    paymentMethod: string,
+    couponCode?: string,
+  ) {
     // 1. Get Cart
     const cart = await this.prisma.cart.findUnique({
       where: { user_id: userId },
-      include: { items: { include: { product: { include: { images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] } } } } } },
+      include: {
+        items: {
+          include: {
+            product: {
+              include: {
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!cart || cart.items.length === 0) {
@@ -20,11 +45,14 @@ export class OrdersService {
 
     // 2. Calculate Total and Check Currency Consistency
     let total = 0;
-    const orderCurrency = cart.items.length > 0 ? cart.items[0].product.currency : 'USD';
-    
+    const orderCurrency =
+      cart.items.length > 0 ? cart.items[0].product.currency : 'USD';
+
     const orderItemsData = cart.items.map((item) => {
       if (item.product.currency !== orderCurrency) {
-        throw new BadRequestException('Multiple currencies in same order are not supported');
+        throw new BadRequestException(
+          'Multiple currencies in same order are not supported',
+        );
       }
       total += Number(item.product.price) * item.quantity;
       return {
@@ -45,24 +73,32 @@ export class OrdersService {
       });
 
       if (!coupon) throw new BadRequestException('Invalid coupon code');
-      if (!coupon.is_active) throw new BadRequestException('Coupon is not active');
+      if (!coupon.is_active)
+        throw new BadRequestException('Coupon is not active');
 
       const now = new Date();
-      if (now < coupon.start_date) throw new BadRequestException('Coupon is not yet valid');
-      if (now > coupon.end_date) throw new BadRequestException('Coupon has expired');
+      if (now < coupon.start_date)
+        throw new BadRequestException('Coupon is not yet valid');
+      if (now > coupon.end_date)
+        throw new BadRequestException('Coupon has expired');
 
       if (coupon.usage_limit && coupon.used_count >= coupon.usage_limit) {
         throw new BadRequestException('Coupon usage limit reached');
       }
 
       if (coupon.min_order_value && total < Number(coupon.min_order_value)) {
-        throw new BadRequestException(`Minimum order value of ${coupon.min_order_value} required`);
+        throw new BadRequestException(
+          `Minimum order value of ${coupon.min_order_value} required`,
+        );
       }
 
       // Calculate discount
       if (coupon.discount_type === 'PERCENTAGE') {
         discountAmount = (total * Number(coupon.discount_value)) / 100;
-        if (coupon.max_discount && discountAmount > Number(coupon.max_discount)) {
+        if (
+          coupon.max_discount &&
+          discountAmount > Number(coupon.max_discount)
+        ) {
           discountAmount = Number(coupon.max_discount);
         }
       } else {
@@ -74,7 +110,9 @@ export class OrdersService {
     }
 
     const finalAmount = total - discountAmount;
-    const isPaidInstantly = ['CARD', 'PAYPAL'].includes(paymentMethod.toUpperCase());
+    const isPaidInstantly = ['CARD', 'PAYPAL'].includes(
+      paymentMethod.toUpperCase(),
+    );
 
     // 4. Create Order & Payment
     return this.prisma.$transaction(async (tx) => {
@@ -90,7 +128,11 @@ export class OrdersService {
           payment_status: isPaidInstantly ? 'PAID' : 'PENDING',
           status_history: {
             create: [
-              { status: 'PENDING', changed_by: 'SYSTEM', note: 'Order Created' },
+              {
+                status: 'PENDING',
+                changed_by: 'SYSTEM',
+                note: 'Order Created',
+              },
             ],
           },
           items: {
@@ -106,7 +148,11 @@ export class OrdersService {
             },
           },
         },
-        include: { items: { include: { product: { include: { images: true } } } }, coupon: true, payments: true },
+        include: {
+          items: { include: { product: { include: { images: true } } } },
+          coupon: true,
+          payments: true,
+        },
       });
 
       // 5. Decrease Stock
@@ -141,42 +187,47 @@ export class OrdersService {
   async findAllUser(userId: number) {
     const orders = await this.prisma.order.findMany({
       where: { user_id: userId },
-      include: { 
-        items: { 
-          include: { 
+      include: {
+        items: {
+          include: {
             product: {
               include: {
-                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-              }
-            } 
-          } 
-        }, 
-        status_history: true 
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
+        status_history: true,
       },
       orderBy: { created_at: 'desc' },
     });
-    
-    return Promise.all(orders.map(order => this.mapOrderImages(order)));
+
+    return Promise.all(orders.map((order) => this.mapOrderImages(order)));
   }
 
   async findOneUser(userId: number, orderId: number) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { 
-        items: { 
-          include: { 
+      include: {
+        items: {
+          include: {
             product: {
               include: {
-                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-              }
-            } 
-          } 
-        }, 
-        status_history: true, 
-        address: true 
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
+        status_history: true,
+        address: true,
       },
     });
-    if (!order || order.user_id !== userId) throw new NotFoundException('Order not found');
+    if (!order || order.user_id !== userId)
+      throw new NotFoundException('Order not found');
     return this.mapOrderImages(order);
   }
 
@@ -209,41 +260,45 @@ export class OrdersService {
 
     const orders = await this.prisma.order.findMany({
       where,
-      include: { 
-        user: true, 
-        items: { 
-          include: { 
+      include: {
+        user: true,
+        items: {
+          include: {
             product: {
               include: {
-                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-              }
-            } 
-          } 
-        }, 
-        coupon: true 
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
+        coupon: true,
       },
       orderBy: { created_at: 'desc' },
     });
 
-    return Promise.all(orders.map(order => this.mapOrderImages(order)));
+    return Promise.all(orders.map((order) => this.mapOrderImages(order)));
   }
 
   async findOneAdmin(orderId: number) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { 
-        user: true, 
-        items: { 
-          include: { 
+      include: {
+        user: true,
+        items: {
+          include: {
             product: {
               include: {
-                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-              }
-            } 
-          } 
-        }, 
-        status_history: true, 
-        address: true 
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
+        status_history: true,
+        address: true,
       },
     });
     if (!order) throw new NotFoundException('Order not found');
@@ -253,22 +308,26 @@ export class OrdersService {
   private async mapOrderImages(order: any) {
     if (!order.items) return order;
 
-    const mappedItems = await Promise.all(order.items.map(async (item: any) => {
-      if (!item.product || !item.product.images) return item;
-      
-      const mappedImages = await Promise.all(item.product.images.map(async (img: any) => ({
-        ...img,
-        url: await this.mapImageUrl(img.url)
-      })));
+    const mappedItems = await Promise.all(
+      order.items.map(async (item: any) => {
+        if (!item.product || !item.product.images) return item;
 
-      return {
-        ...item,
-        product: {
-          ...item.product,
-          images: mappedImages
-        }
-      };
-    }));
+        const mappedImages = await Promise.all(
+          item.product.images.map(async (img: any) => ({
+            ...img,
+            url: await this.mapImageUrl(img.url),
+          })),
+        );
+
+        return {
+          ...item,
+          product: {
+            ...item.product,
+            images: mappedImages,
+          },
+        };
+      }),
+    );
 
     return { ...order, items: mappedItems };
   }
@@ -284,7 +343,12 @@ export class OrdersService {
     }
   }
 
-  async updateStatus(orderId: number, status: OrderStatus, adminId?: number, note?: string) {
+  async updateStatus(
+    orderId: number,
+    status: OrderStatus,
+    adminId?: number,
+    note?: string,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.order.update({
         where: { id: orderId },
@@ -308,7 +372,7 @@ export class OrdersService {
     return this.prisma.orderStatusHistory.create({
       data: {
         order_id: orderId,
-        status: (await this.getOrderCurrentStatus(orderId)),
+        status: await this.getOrderCurrentStatus(orderId),
         changed_by: 'ADMIN',
         note,
       },
@@ -318,24 +382,26 @@ export class OrdersService {
   async refund(orderId: number) {
     // Stub: In real app, trigger Stripe/PayPal refund here
     return this.prisma.$transaction(async (tx) => {
-       await tx.order.update({
+      await tx.order.update({
         where: { id: orderId },
         data: { payment_status: 'REFUNDED', order_status: 'CANCELLED' },
       });
-      
+
       await tx.orderStatusHistory.create({
-         data: {
-           order_id: orderId,
-           status: 'CANCELLED',
-           changed_by: 'ADMIN',
-           note: 'Refund Processed',
-         }
+        data: {
+          order_id: orderId,
+          status: 'CANCELLED',
+          changed_by: 'ADMIN',
+          note: 'Refund Processed',
+        },
       });
     });
   }
-  
+
   private async getOrderCurrentStatus(orderId: number): Promise<OrderStatus> {
-      const order = await this.prisma.order.findUnique({ where: { id: orderId } });
-      return order?.order_status || 'PENDING';
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+    });
+    return order?.order_status || 'PENDING';
   }
 }

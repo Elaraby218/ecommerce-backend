@@ -16,7 +16,8 @@ export class InventoryService {
       where: { product_id: productId },
       include: { product: true },
     });
-    if (!inventory) throw new NotFoundException('Inventory not found for this product');
+    if (!inventory)
+      throw new NotFoundException('Inventory not found for this product');
     return inventory;
   }
 

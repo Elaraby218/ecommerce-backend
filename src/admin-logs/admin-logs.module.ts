@@ -2,6 +2,6 @@ import { Module } from '@nestjs/common';
 import { AdminLogsController } from './admin-logs.controller';
 
 @Module({
-  controllers: [AdminLogsController]
+  controllers: [AdminLogsController],
 })
 export class AdminLogsModule {}

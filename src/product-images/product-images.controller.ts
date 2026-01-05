@@ -20,7 +20,13 @@ import { AuthGuard } from '@nestjs/passport';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 
 @ApiTags('15. Product Images')
 @Controller()
@@ -47,22 +53,44 @@ export class ProductImagesController {
     @Body() body: { filename: string; mime: string },
   ) {
     const { filename, mime } = body;
-    if (!filename || !mime) throw new BadRequestException('filename and mime are required');
+    if (!filename || !mime)
+      throw new BadRequestException('filename and mime are required');
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedMimes.includes(mime)) throw new BadRequestException('Only JPEG, PNG, and WebP images are allowed');
-    return this.productImagesService.getUploadPresign(productId, filename, mime);
+    if (!allowedMimes.includes(mime))
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WebP images are allowed',
+      );
+    return this.productImagesService.getUploadPresign(
+      productId,
+      filename,
+      mime,
+    );
   }
 
   @Post('admin/products/:productId/images/complete')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Complete product image upload (provide key/metadata)' })
+  @ApiOperation({
+    summary: 'Complete product image upload (provide key/metadata)',
+  })
   async completeUpload(
     @Param('productId', ParseIntPipe) productId: number,
-    @Body() body: { key: string; filename: string; mime: string; size: number; alt_text?: string; is_primary?: boolean; display_order?: number },
+    @Body()
+    body: {
+      key: string;
+      filename: string;
+      mime: string;
+      size: number;
+      alt_text?: string;
+      is_primary?: boolean;
+      display_order?: number;
+    },
   ) {
-    return this.productImagesService.completeImageUpload(productId, body as any);
+    return this.productImagesService.completeImageUpload(
+      productId,
+      body as any,
+    );
   }
 
   @Get('products/images/:imageId/raw')

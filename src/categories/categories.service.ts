@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateCategoryDto, CreateSubcategoryDto } from './dto/create-category.dto';
+import {
+  CreateCategoryDto,
+  CreateSubcategoryDto,
+} from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -8,9 +15,16 @@ import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class CategoriesService {
-  private readonly uploadDir = path.join(process.cwd(), 'uploads', 'categories');
+  private readonly uploadDir = path.join(
+    process.cwd(),
+    'uploads',
+    'categories',
+  );
 
-  constructor(private prisma: PrismaService, private s3: S3Service) {
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {
     this.ensureUploadDir();
   }
 
@@ -31,7 +45,7 @@ export class CategoriesService {
       where: { id: data.category_id },
     });
     if (!category) throw new NotFoundException('Parent category not found');
-    
+
     return this.prisma.subcategory.create({ data });
   }
 
@@ -53,9 +67,15 @@ export class CategoriesService {
         let categoryImageUrl: string | null = null;
         if (category.image_url && !category.image_url.startsWith('/uploads/')) {
           try {
-            categoryImageUrl = await this.s3.getPresignedGet(category.image_url, 3600);
+            categoryImageUrl = await this.s3.getPresignedGet(
+              category.image_url,
+              3600,
+            );
           } catch (err) {
-            console.error(`Failed to get presigned URL for category ${category.id}:`, err);
+            console.error(
+              `Failed to get presigned URL for category ${category.id}:`,
+              err,
+            );
           }
         } else if (category.image_url) {
           categoryImageUrl = category.image_url; // Local path
@@ -66,9 +86,15 @@ export class CategoriesService {
             let subImageUrl: string | null = null;
             if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
               try {
-                subImageUrl = await this.s3.getPresignedGet(sub.image_url, 3600);
+                subImageUrl = await this.s3.getPresignedGet(
+                  sub.image_url,
+                  3600,
+                );
               } catch (err) {
-                console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
+                console.error(
+                  `Failed to get presigned URL for subcategory ${sub.id}:`,
+                  err,
+                );
               }
             } else if (sub.image_url) {
               subImageUrl = sub.image_url; // Local path
@@ -77,7 +103,11 @@ export class CategoriesService {
           }),
         );
 
-        return { ...category, image_url: categoryImageUrl, subcategories: subcategoriesWithUrls };
+        return {
+          ...category,
+          image_url: categoryImageUrl,
+          subcategories: subcategoriesWithUrls,
+        };
       }),
     );
 
@@ -97,7 +127,10 @@ export class CategoriesService {
           try {
             subImageUrl = await this.s3.getPresignedGet(sub.image_url, 3600);
           } catch (err) {
-            console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
+            console.error(
+              `Failed to get presigned URL for subcategory ${sub.id}:`,
+              err,
+            );
           }
         } else if (sub.image_url) {
           subImageUrl = sub.image_url;
@@ -121,9 +154,15 @@ export class CategoriesService {
         let categoryImageUrl: string | null = null;
         if (category.image_url && !category.image_url.startsWith('/uploads/')) {
           try {
-            categoryImageUrl = await this.s3.getPresignedGet(category.image_url, 3600);
+            categoryImageUrl = await this.s3.getPresignedGet(
+              category.image_url,
+              3600,
+            );
           } catch (err) {
-            console.error(`Failed to get presigned URL for category ${category.id}:`, err);
+            console.error(
+              `Failed to get presigned URL for category ${category.id}:`,
+              err,
+            );
           }
         } else if (category.image_url) {
           categoryImageUrl = category.image_url;
@@ -134,9 +173,15 @@ export class CategoriesService {
             let subImageUrl: string | null = null;
             if (sub.image_url && !sub.image_url.startsWith('/uploads/')) {
               try {
-                subImageUrl = await this.s3.getPresignedGet(sub.image_url, 3600);
+                subImageUrl = await this.s3.getPresignedGet(
+                  sub.image_url,
+                  3600,
+                );
               } catch (err) {
-                console.error(`Failed to get presigned URL for subcategory ${sub.id}:`, err);
+                console.error(
+                  `Failed to get presigned URL for subcategory ${sub.id}:`,
+                  err,
+                );
               }
             } else if (sub.image_url) {
               subImageUrl = sub.image_url;
@@ -145,7 +190,11 @@ export class CategoriesService {
           }),
         );
 
-        return { ...category, image_url: categoryImageUrl, subcategories: subcategoriesWithUrls };
+        return {
+          ...category,
+          image_url: categoryImageUrl,
+          subcategories: subcategoriesWithUrls,
+        };
       }),
     );
 
@@ -178,7 +227,10 @@ export class CategoriesService {
     return { uploadUrl: url, key, expiresIn: 300 };
   }
 
-  async completeImageUpload(id: number, payload: { key: string; filename: string; mime: string; size: number }) {
+  async completeImageUpload(
+    id: number,
+    payload: { key: string; filename: string; mime: string; size: number },
+  ) {
     const category = await this.prisma.category.findUnique({ where: { id } });
     if (!category) throw new NotFoundException('Category not found');
 
@@ -229,7 +281,11 @@ export class CategoriesService {
     throw new NotFoundException('No image for category');
   }
 
-  async getUploadPresignSubcategory(id: number, filename: string, mime: string) {
+  async getUploadPresignSubcategory(
+    id: number,
+    filename: string,
+    mime: string,
+  ) {
     const sub = await this.prisma.subcategory.findUnique({ where: { id } });
     if (!sub) throw new NotFoundException('Subcategory not found');
     const key = `subcategories/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
@@ -237,7 +293,10 @@ export class CategoriesService {
     return { uploadUrl: url, key, expiresIn: 300 };
   }
 
-  async completeSubcategoryImageUpload(id: number, payload: { key: string; filename: string; mime: string; size: number }) {
+  async completeSubcategoryImageUpload(
+    id: number,
+    payload: { key: string; filename: string; mime: string; size: number },
+  ) {
     const sub = await this.prisma.subcategory.findUnique({ where: { id } });
     if (!sub) throw new NotFoundException('Subcategory not found');
 
@@ -292,12 +351,17 @@ export class CategoriesService {
     const category = await this.prisma.category.findUnique({ where: { id } });
     if (!category) throw new NotFoundException('Category not found');
 
-    const subcategoryCount = await this.prisma.subcategory.count({ where: { category_id: id } });
-    const productCount = await this.prisma.product.count({ where: { category_id: id } });
+    const subcategoryCount = await this.prisma.subcategory.count({
+      where: { category_id: id },
+    });
+    const productCount = await this.prisma.product.count({
+      where: { category_id: id },
+    });
 
     if (subcategoryCount > 0 || productCount > 0) {
       const parts: string[] = [];
-      if (subcategoryCount > 0) parts.push(`${subcategoryCount} subcategory(ies)`);
+      if (subcategoryCount > 0)
+        parts.push(`${subcategoryCount} subcategory(ies)`);
       if (productCount > 0) parts.push(`${productCount} product(s)`);
       throw new BadRequestException(
         `Cannot delete category: ${parts.join(' and ')} still reference this category. Reassign or remove them first.`,
@@ -309,17 +373,21 @@ export class CategoriesService {
 
   async updateSubcategory(id: number, data: any) {
     return this.prisma.subcategory.update({
-        where: { id },
-        data
+      where: { id },
+      data,
     });
   }
 
   async removeSubcategory(id: number) {
-    const subcategory = await this.prisma.subcategory.findUnique({ where: { id } });
+    const subcategory = await this.prisma.subcategory.findUnique({
+      where: { id },
+    });
     if (!subcategory) throw new NotFoundException('Subcategory not found');
 
     // Prevent deleting a subcategory that is still referenced by products
-    const referencingProducts = await this.prisma.product.count({ where: { subcategory_id: id } });
+    const referencingProducts = await this.prisma.product.count({
+      where: { subcategory_id: id },
+    });
     if (referencingProducts > 0) {
       throw new BadRequestException(
         `Cannot delete subcategory: ${referencingProducts} product(s) still reference this subcategory. Reassign or remove those products first.`,

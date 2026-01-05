@@ -1,40 +1,51 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../storage/s3.service';
 
 @Injectable()
 export class WishlistService {
-  constructor(private prisma: PrismaService, private s3: S3Service) {}
+  constructor(
+    private prisma: PrismaService,
+    private s3: S3Service,
+  ) {}
 
   async getWishlist(userId: number) {
     let wishlist = await this.prisma.wishlist.findUnique({
       where: { user_id: userId },
-      include: { 
-        items: { 
-          include: { 
+      include: {
+        items: {
+          include: {
             product: {
               include: {
-                images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-              }
-            } 
-          } 
-        } 
+                images: {
+                  orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                },
+              },
+            },
+          },
+        },
       },
     });
 
     if (!wishlist) {
       wishlist = await this.prisma.wishlist.create({
         data: { user_id: userId },
-        include: { 
-          items: { 
-            include: { 
+        include: {
+          items: {
+            include: {
               product: {
                 include: {
-                  images: { orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }] }
-                }
-              } 
-            } 
-          } 
+                  images: {
+                    orderBy: [{ is_primary: 'desc' }, { display_order: 'asc' }],
+                  },
+                },
+              },
+            },
+          },
         },
       });
     }
@@ -48,11 +59,11 @@ export class WishlistService {
             (item.product as any).images.map(async (img: any) => ({
               ...img,
               url: await this.mapImageUrl(img.url),
-            }))
+            })),
           ),
         };
         return { ...item, product: mappedProduct };
-      })
+      }),
     );
 
     return { ...wishlist, items: mappedItems };
@@ -71,7 +82,7 @@ export class WishlistService {
 
   async addItem(userId: number, productId: number) {
     const wishlist = await this.getWishlist(userId);
-    
+
     // Check if already in wishlist
     const exists = wishlist.items.find((item) => item.product_id === productId);
     if (exists) throw new ConflictException('Product already in wishlist');

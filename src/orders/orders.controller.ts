@@ -1,10 +1,29 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Request, ParseIntPipe, HttpCode, HttpStatus, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Body,
+  UseGuards,
+  Request,
+  ParseIntPipe,
+  HttpCode,
+  HttpStatus,
+  Query,
+} from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role, OrderStatus } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiBody,
+  ApiQuery,
+} from '@nestjs/swagger';
 
 @ApiTags('09. Orders')
 @Controller()
@@ -17,14 +36,28 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Create Order (Checkout)' })
-  @ApiBody({ schema: { type: 'object', properties: { addressId: { type: 'number' }, couponCode: { type: 'string' }, paymentMethod: { type: 'string', enum: ['CASH', 'CARD', 'PAYPAL'] } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        addressId: { type: 'number' },
+        couponCode: { type: 'string' },
+        paymentMethod: { type: 'string', enum: ['CASH', 'CARD', 'PAYPAL'] },
+      },
+    },
+  })
   create(
     @Request() req,
     @Body('addressId', ParseIntPipe) addressId: number,
     @Body('paymentMethod') paymentMethod: string,
     @Body('couponCode') couponCode?: string,
   ) {
-    return this.ordersService.create(req.user.id, addressId, paymentMethod, couponCode);
+    return this.ordersService.create(
+      req.user.id,
+      addressId,
+      paymentMethod,
+      couponCode,
+    );
   }
 
   @Get('orders')
@@ -47,11 +80,13 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Track order status' })
-  async trackOrder(@Request() req, @Param('orderId', ParseIntPipe) orderId: number) {
+  async trackOrder(
+    @Request() req,
+    @Param('orderId', ParseIntPipe) orderId: number,
+  ) {
     const order = await this.ordersService.findOneUser(req.user.id, orderId);
     return { status: order.order_status, history: order.status_history };
   }
-
 
   // --- Admin Endpoints ---
 
@@ -96,8 +131,8 @@ export class OrdersController {
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Get order history' })
   async getHistory(@Param('orderId', ParseIntPipe) orderId: number) {
-     const order = await this.ordersService.findOneAdmin(orderId);
-     return order.status_history;
+    const order = await this.ordersService.findOneAdmin(orderId);
+    return order.status_history;
   }
 
   @Patch('admin/orders/:orderId/status')
@@ -105,7 +140,14 @@ export class OrdersController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Update Order Status' })
-  @ApiBody({ schema: { type: 'object', properties: { status: { type: 'string', enum: Object.values(OrderStatus) } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: Object.values(OrderStatus) },
+      },
+    },
+  })
   updateStatus(
     @Request() req,
     @Param('orderId', ParseIntPipe) orderId: number,
@@ -119,7 +161,9 @@ export class OrdersController {
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Add note to order' })
-  @ApiBody({ schema: { type: 'object', properties: { note: { type: 'string' } } } })
+  @ApiBody({
+    schema: { type: 'object', properties: { note: { type: 'string' } } },
+  })
   addNote(
     @Param('orderId', ParseIntPipe) orderId: number,
     @Body('note') note: string,

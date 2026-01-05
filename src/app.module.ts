@@ -21,6 +21,9 @@ import { ShipmentsModule } from './shipments/shipments.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { ProductAttributesModule } from './product-attributes/product-attributes.module';
 import { AddressesModule } from './addresses/addresses.module';
+import { HeroSectionModule } from './hero-section/hero-section.module';
+import { BrandsModule } from './brands/brands.module';
+import { FlashSaleModule } from './flash-sale/flash-sale.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interceptor';
 
@@ -48,6 +51,9 @@ import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interce
     CouponsModule,
     ProductAttributesModule,
     AddressesModule,
+    HeroSectionModule,
+    BrandsModule,
+    FlashSaleModule,
   ],
   controllers: [AppController],
   providers: [

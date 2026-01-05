@@ -1,4 +1,10 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
@@ -24,7 +30,9 @@ export class AuthService {
     if (user && (await bcrypt.compare(pass, user.password_hash))) {
       // Check if suspended
       if (user.account_status === 'SUSPENDED') {
-        throw new UnauthorizedException('Account is suspended. Please contact support.');
+        throw new UnauthorizedException(
+          'Account is suspended. Please contact support.',
+        );
       }
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -35,13 +43,13 @@ export class AuthService {
   }
 
   async login(user: any) {
-    const payload = { 
-      email: user.email, 
-      sub: user.id, 
-      role: user.role, 
-      token_version: user.token_version 
+    const payload = {
+      email: user.email,
+      sub: user.id,
+      role: user.role,
+      token_version: user.token_version,
     };
-    
+
     // Update last login
     await this.prisma.user.update({
       where: { id: user.id },
@@ -55,7 +63,7 @@ export class AuthService {
         email: user.email,
         full_name: user.full_name,
         role: user.role,
-      }
+      },
     };
   }
 
@@ -119,7 +127,10 @@ export class AuthService {
 
     await this.prisma.user.update({
       where: { email },
-      data: { email_verification_code: code, email_verification_expires_at: expiresAt },
+      data: {
+        email_verification_code: code,
+        email_verification_expires_at: expiresAt,
+      },
     });
 
     await this.emailService.sendVerificationEmail(email, code);
@@ -132,11 +143,15 @@ export class AuthService {
     if (user.email_verified) return this.login(user);
 
     if (!user.email_verification_code || !user.email_verification_expires_at) {
-      throw new BadRequestException('No verification code found. Please request a new code.');
+      throw new BadRequestException(
+        'No verification code found. Please request a new code.',
+      );
     }
 
     if (user.email_verification_expires_at < new Date()) {
-      throw new BadRequestException('Verification code expired. Please request a new code.');
+      throw new BadRequestException(
+        'Verification code expired. Please request a new code.',
+      );
     }
 
     if (user.email_verification_code !== code) {
@@ -146,7 +161,12 @@ export class AuthService {
     // mark verified and clear code
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { email_verified: true, email_verification_code: null, email_verification_expires_at: null, last_login_at: new Date() },
+      data: {
+        email_verified: true,
+        email_verification_code: null,
+        email_verification_expires_at: null,
+        last_login_at: new Date(),
+      },
     });
 
     // return auth token and user info (complete login)
@@ -157,21 +177,24 @@ export class AuthService {
   async refreshToken(user: any) {
     // Determine the user's ID either from the decoded token payload or a direct user object
     const userId = user.id || user.sub;
-    
+
     // Fetch latest user data including token_version
-    const freshUser = await this.prisma.user.findUnique({ where: { id: userId } });
-    
+    const freshUser = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
     if (!freshUser) throw new UnauthorizedException('User not found');
-    if (freshUser.account_status === 'SUSPENDED') throw new UnauthorizedException('Account suspended');
+    if (freshUser.account_status === 'SUSPENDED')
+      throw new UnauthorizedException('Account suspended');
 
     // In a real refresh token scenario, we'd verify the refresh token version separately.
     // For this single-token flow (implicit refresh), we just re-issue if valid.
-    
-    const payload = { 
-      email: freshUser.email, 
-      sub: freshUser.id, 
+
+    const payload = {
+      email: freshUser.email,
+      sub: freshUser.id,
       role: freshUser.role,
-      token_version: freshUser.token_version
+      token_version: freshUser.token_version,
     };
 
     return {
@@ -182,7 +205,7 @@ export class AuthService {
   async logout(userId: number) {
     // Stateless JWT means we can't truly "invalidate" without a blacklist.
     // However, if we wanted to force logout everywhere, we'd increment token_version.
-    // For standard logout, we just tell the client to discard. 
+    // For standard logout, we just tell the client to discard.
     // Here we return simple success.
     return { message: 'Logged out successfully' };
   }
