@@ -8,6 +8,8 @@ import {
   Param,
   UseGuards,
   ParseIntPipe,
+  BadRequestException,
+  HttpCode,
 } from '@nestjs/common';
 import { ContentService } from './content.service';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
@@ -16,7 +18,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '@prisma/client';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 
 @ApiTags('11. Homepage & Content')
 @Controller()
@@ -104,16 +106,22 @@ export class ContentController {
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Get presigned URL to upload section image' })
+  @ApiOperation({ summary: 'Get presigned URL to upload section image (max 3 images per section)' })
+  @HttpCode(200)
   async presignUploadSection(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: { filename: string; mime: string },
   ) {
-    return this.contentService.getUploadPresignSection(
-      id,
-      body.filename,
-      body.mime,
-    );
+    const { filename, mime } = body;
+    if (!filename || !mime)
+      throw new BadRequestException('filename and mime are required');
+    // validate mime
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(mime))
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WebP images are allowed',
+      );
+    return this.contentService.getUploadPresignSection(id, filename, mime);
   }
 
   @Post('admin/content/sections/:id/image/complete')
@@ -128,11 +136,35 @@ export class ContentController {
     return this.contentService.completeSectionImageUpload(id, body);
   }
 
+  @Delete('admin/content/sections/:sectionId/images/:imageId')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Delete a specific image from a section' })
+  async deleteSectionImage(
+    @Param('sectionId', ParseIntPipe) sectionId: number,
+    @Param('imageId', ParseIntPipe) imageId: number,
+  ) {
+    return this.contentService.deleteSectionImage(sectionId, imageId);
+  }
+
+  @Patch('admin/content/sections/images/:imageId/order')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Update image display order' })
+  async updateImageOrder(
+    @Param('imageId', ParseIntPipe) imageId: number,
+    @Body() body: { display_order: number },
+  ) {
+    return this.contentService.updateSectionImageOrder(imageId, body.display_order);
+  }
+
   @Delete('admin/content/sections/:id')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Delete Homepage Section' })
+  @ApiOperation({ summary: 'Delete Homepage Section (and all its images)' })
   removeSec(@Param('id', ParseIntPipe) id: number) {
     return this.contentService.removeSection(id);
   }

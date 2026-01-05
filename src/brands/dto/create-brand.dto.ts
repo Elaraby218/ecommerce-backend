@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsBoolean,
   IsInt,
+  IsUrl,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -11,17 +12,17 @@ export class CreateBrandDto {
   @ApiProperty({ example: 'Samsung' })
   @IsString()
   @IsNotEmpty()
-  name_en: string;
-
-  @ApiProperty({ example: 'سامسونج' })
-  @IsString()
-  @IsNotEmpty()
-  name_ar: string;
+  brand_name: string;
 
   @ApiProperty({ example: 'brands/samsung-logo.jpg' })
   @IsString()
   @IsNotEmpty()
   image_url: string;
+
+  @ApiPropertyOptional({ example: 'https://www.samsung.com' })
+  @IsUrl()
+  @IsOptional()
+  website_url?: string;
 
   @ApiPropertyOptional({ example: true, default: true })
   @IsBoolean()

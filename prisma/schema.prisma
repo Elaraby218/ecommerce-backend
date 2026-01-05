@@ -377,16 +377,34 @@ model HomepageSection {
   id            Int     @id @default(autoincrement())
   title_en      String
   title_ar      String
-  image_url     String?
   link          String?
   display_order Int     @default(0)
   is_visible    Boolean @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt @default(now())
 
+  // Relations
+  images HomepageSectionImage[]
+
+  @@map("homepage_sections")
+}
+
+model HomepageSectionImage {
+  id         Int      @id @default(autoincrement())
+  section_id Int
+  image_url  String
+  display_order Int   @default(0)
+  created_at DateTime @default(now())
+
+  // Image metadata
   image_mime     String?
   image_filename String?
   image_size     Int?
 
-  @@map("homepage_sections")
+  // Relations
+  section HomepageSection @relation(fields: [section_id], references: [id], onDelete: Cascade)
+
+  @@map("homepage_section_images")
 }
 
 // --------------------------------------
@@ -563,9 +581,9 @@ model HeroSection {
 // Brands Section - Display brand logos
 model Brand {
   id         Int      @id @default(autoincrement())
-  name_en    String
-  name_ar    String
+  brand_name String
   image_url  String
+  website_url String?
   is_visible Boolean  @default(true)
   display_order Int   @default(0)
   created_at DateTime @default(now())
