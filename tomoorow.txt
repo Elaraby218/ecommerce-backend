@@ -1,0 +1,80 @@
+I need to design database tables and API endpoints that allow an admin to manage the frontend dashboard content of a user-facing website.
+
+General rules:
+All GET endpoints are public.
+Only admins can CREATE, UPDATE, or DELETE data.
+This content controls what appears on the homepage.
+
+Requirements by section:
+
+Hero Section
+Create a table and endpoints to manage the hero section.
+Fields include:
+
+Image
+
+Subtitle
+
+Main title
+
+Description
+
+Visibility flag (show/hide on the page)
+
+Brands Section
+Create a table for brands displayed on the homepage.
+Fields include:
+
+Brand name
+
+Brand image
+
+Featured Categories Section
+A subcategory table already exists.
+Create a table that selects exactly 5 categories to appear on the homepage.
+Fields include:
+
+Category ID (FK)
+
+Display order (1–5)
+
+Flash Sale Section
+Create a table to manage a flash sale banner.
+Fields include:
+
+Sale start time
+
+Sale end time
+
+Sale image
+
+Discount percentage
+
+Featured Products Section
+Create a table that maps exactly 8 products to be displayed on the homepage.
+Fields include:
+
+Product ID (FK)
+
+Display order
+
+Special Kits / Bundles Section
+Create a table that allows the admin to define special product kits.
+Each kit can contain between 1 and 5 products.
+Fields include:
+
+Kit image
+
+Total price
+
+Related products (via mapping table)
+
+Category Banner Section
+Create a table to map categories with custom images for homepage display.
+Fields include:
+
+Category ID (FK)
+
+Image
+
+The goal is to give admins full control over homepage content while keeping the frontend fully driven by public GET APIs.

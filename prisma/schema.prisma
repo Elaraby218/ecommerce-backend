@@ -91,8 +91,10 @@ model Category {
   created_at     DateTime         @default(now())
 
   // Relations
-  subcategories Subcategory[]
-  products      Product[]
+  subcategories      Subcategory[]
+  products           Product[]
+  featured_categories FeaturedCategory[]
+  category_banner    CategoryBanner?
 
   // Image metadata stored (object storage key in `image_url`)
   image_mime     String?
@@ -156,15 +158,17 @@ model Product {
   updated_at     DateTime      @updatedAt
 
   // Relations
-  category       Category           @relation(fields: [category_id], references: [id])
-  subcategory    Subcategory        @relation(fields: [subcategory_id], references: [id])
-  inventory      Inventory?
-  cart_items     CartItem[]
-  wishlist_items WishlistItem[]
-  order_items    OrderItem[]
-  images         ProductImage[]
-  reviews        ProductReview[]
-  attributes     ProductAttribute[]
+  category          Category           @relation(fields: [category_id], references: [id])
+  subcategory       Subcategory        @relation(fields: [subcategory_id], references: [id])
+  inventory         Inventory?
+  cart_items        CartItem[]
+  wishlist_items    WishlistItem[]
+  order_items       OrderItem[]
+  images            ProductImage[]
+  reviews           ProductReview[]
+  attributes        ProductAttribute[]
+  featured_products FeaturedProduct[]
+  kit_items         ProductKitItem[]
 
   @@map("products")
 }
@@ -528,4 +532,161 @@ model ProductAttribute {
   product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
 
   @@map("product_attributes")
+}
+
+// --------------------------------------
+// 20. Homepage Content Management
+// --------------------------------------
+
+// Hero Section - Main banner on homepage
+model HeroSection {
+  id          Int      @id @default(autoincrement())
+  image_url   String
+  subtitle_en String?
+  subtitle_ar String?
+  title_en    String
+  title_ar    String
+  description_en String?
+  description_ar String?
+  is_visible  Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  // Image metadata
+  image_mime     String?
+  image_filename String?
+  image_size     Int?
+
+  @@map("hero_sections")
+}
+
+// Brands Section - Display brand logos
+model Brand {
+  id         Int      @id @default(autoincrement())
+  name_en    String
+  name_ar    String
+  image_url  String
+  is_visible Boolean  @default(true)
+  display_order Int   @default(0)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  // Image metadata
+  image_mime     String?
+  image_filename String?
+  image_size     Int?
+
+  @@map("brands")
+}
+
+// Featured Categories - Exactly 5 categories for homepage
+model FeaturedCategory {
+  id            Int      @id @default(autoincrement())
+  category_id   Int
+  display_order Int      @unique // Must be 1-5
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  // Relations
+  category Category @relation(fields: [category_id], references: [id], onDelete: Cascade)
+
+  @@unique([category_id])
+  @@map("featured_categories")
+}
+
+// Flash Sale Section - Time-limited sale banner
+model FlashSale {
+  id                 Int      @id @default(autoincrement())
+  sale_start_time    DateTime
+  sale_end_time      DateTime
+  image_url          String
+  discount_percentage Int      // Percentage value (e.g., 25 for 25%)
+  is_active          Boolean  @default(true)
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  // Image metadata
+  image_mime     String?
+  image_filename String?
+  image_size     Int?
+
+  @@map("flash_sales")
+}
+
+// Featured Products - Exactly 8 products for homepage
+model FeaturedProduct {
+  id            Int      @id @default(autoincrement())
+  product_id    Int
+  display_order Int      @unique // Must be 1-8
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  // Relations
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([product_id])
+  @@map("featured_products")
+}
+
+// Product Kits - Special bundles containing 1-5 products
+model ProductKit {
+  id          Int      @id @default(autoincrement())
+  name_en     String
+  name_ar     String
+  image_url   String
+  total_price Decimal  @db.Decimal(10, 2)
+  description_en String?
+  description_ar String?
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  // Image metadata
+  image_mime     String?
+  image_filename String?
+  image_size     Int?
+
+  // Relations
+  products ProductKitItem[]
+
+  @@map("product_kits")
+}
+
+// Junction table for Product Kits - Maps products to kits
+model ProductKitItem {
+  id             Int        @id @default(autoincrement())
+  product_kit_id Int
+  product_id     Int
+  quantity       Int        @default(1)
+  display_order  Int        @default(0)
+  created_at     DateTime   @default(now())
+
+  // Relations
+  product_kit ProductKit @relation(fields: [product_kit_id], references: [id], onDelete: Cascade)
+  product     Product    @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@unique([product_kit_id, product_id])
+  @@map("product_kit_items")
+}
+
+// Category Banners - Custom images for category display
+model CategoryBanner {
+  id          Int      @id @default(autoincrement())
+  category_id Int      @unique
+  image_url   String
+  title_en    String?
+  title_ar    String?
+  is_visible  Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  // Image metadata
+  image_mime     String?
+  image_filename String?
+  image_size     Int?
+
+  // Relations
+  category Category @relation(fields: [category_id], references: [id], onDelete: Cascade)
+
+  @@map("category_banners")
 }
