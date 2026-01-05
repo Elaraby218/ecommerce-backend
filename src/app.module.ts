@@ -26,6 +26,8 @@ import { BrandsModule } from './brands/brands.module';
 import { FlashSaleModule } from './flash-sale/flash-sale.module';
 import { FeaturedCategoriesModule } from './featured-categories/featured-categories.module';
 import { FeaturedProductsModule } from './featured-products/featured-products.module';
+import { ProductKitsModule } from './product-kits/product-kits.module';
+import { CategoryBannersModule } from './category-banners/category-banners.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interceptor';
 
@@ -58,6 +60,8 @@ import { AdminAuditInterceptor } from './common/interceptors/admin-audit.interce
     FlashSaleModule,
     FeaturedCategoriesModule,
     FeaturedProductsModule,
+    ProductKitsModule,
+    CategoryBannersModule,
   ],
   controllers: [AppController],
   providers: [
