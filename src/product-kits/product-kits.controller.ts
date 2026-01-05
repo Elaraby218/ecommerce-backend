@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   ParseIntPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import { ProductKitsService } from './product-kits.service';
 import { CreateProductKitDto } from './dto/create-product-kit.dto';
@@ -76,5 +77,25 @@ export class ProductKitsController {
   @ApiOperation({ summary: 'Delete product kit' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.productKitsService.remove(id);
+  }
+
+  @Post('admin/product-kits/:id/image')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get presigned URL to upload product kit image' })
+  async getImageUploadUrl(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { filename: string; mime: string },
+  ) {
+    const { filename, mime } = body;
+    if (!filename || !mime)
+      throw new BadRequestException('filename and mime are required');
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(mime))
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WebP images are allowed',
+      );
+    return this.productKitsService.getImageUploadUrl(id, filename, mime);
   }
 }

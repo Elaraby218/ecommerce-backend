@@ -114,4 +114,35 @@ export class HeroSectionService {
       where: { id },
     });
   }
+
+  async getImageUploadUrl(id: number, filename: string, mime: string) {
+    // Check if hero section exists
+    const heroSection = await this.prisma.heroSection.findUnique({
+      where: { id },
+    });
+    if (!heroSection) {
+      throw new NotFoundException(`Hero section with ID ${id} not found`);
+    }
+
+    // Generate S3 key and presigned URL
+    const key = `hero-sections/${id}/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
+    const uploadUrl = await this.s3.getPresignedPut(key, mime, 300);
+
+    // Update the hero section with the new image key
+    await this.prisma.heroSection.update({
+      where: { id },
+      data: {
+        image_url: key,
+        image_mime: mime,
+        image_filename: filename,
+      },
+    });
+
+    return {
+      uploadUrl,
+      key,
+      expiresIn: 300,
+      message: 'Upload your image to the uploadUrl, then the image_url field will be automatically updated',
+    };
+  }
 }

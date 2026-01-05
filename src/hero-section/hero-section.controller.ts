@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   ParseIntPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import { HeroSectionService } from './hero-section.service';
 import { CreateHeroSectionDto } from './dto/create-hero-section.dto';
@@ -76,5 +77,25 @@ export class HeroSectionController {
   @ApiOperation({ summary: 'Delete hero section' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.heroSectionService.remove(id);
+  }
+
+  @Post('admin/hero-sections/:id/image')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get presigned URL to upload hero section image' })
+  async getImageUploadUrl(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { filename: string; mime: string },
+  ) {
+    const { filename, mime } = body;
+    if (!filename || !mime)
+      throw new BadRequestException('filename and mime are required');
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(mime))
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WebP images are allowed',
+      );
+    return this.heroSectionService.getImageUploadUrl(id, filename, mime);
   }
 }

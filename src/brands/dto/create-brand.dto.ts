@@ -3,7 +3,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsBoolean,
-  IsUrl,
   IsInt,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -19,8 +18,8 @@ export class CreateBrandDto {
   @IsNotEmpty()
   name_ar: string;
 
-  @ApiProperty({ example: 'https://s3.amazonaws.com/bucket/samsung-logo.jpg' })
-  @IsUrl()
+  @ApiProperty({ example: 'brands/samsung-logo.jpg' })
+  @IsString()
   @IsNotEmpty()
   image_url: string;
 

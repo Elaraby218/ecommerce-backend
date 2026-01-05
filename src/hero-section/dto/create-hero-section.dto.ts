@@ -3,13 +3,12 @@ import {
   IsNotEmpty,
   IsOptional,
   IsBoolean,
-  IsUrl,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateHeroSectionDto {
-  @ApiProperty({ example: 'https://s3.amazonaws.com/bucket/hero.jpg' })
-  @IsUrl()
+  @ApiProperty({ example: 'hero-sections/hero-banner.jpg' })
+  @IsString()
   @IsNotEmpty()
   image_url: string;
 

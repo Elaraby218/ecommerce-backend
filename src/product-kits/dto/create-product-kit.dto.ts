@@ -3,7 +3,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsBoolean,
-  IsUrl,
   IsArray,
   ValidateNested,
   ArrayMinSize,
@@ -57,8 +56,8 @@ export class CreateProductKitDto {
   @IsOptional()
   description_ar?: string;
 
-  @ApiProperty({ example: 'https://s3.amazonaws.com/bucket/kit.jpg' })
-  @IsUrl()
+  @ApiProperty({ example: 'product-kits/gaming-bundle.jpg' })
+  @IsString()
   @IsNotEmpty()
   image_url: string;
 

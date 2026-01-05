@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   ParseIntPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import { BrandsService } from './brands.service';
 import { CreateBrandDto } from './dto/create-brand.dto';
@@ -76,5 +77,25 @@ export class BrandsController {
   @ApiOperation({ summary: 'Delete brand' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.brandsService.remove(id);
+  }
+
+  @Post('admin/brands/:id/image')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Get presigned URL to upload brand image' })
+  async getImageUploadUrl(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { filename: string; mime: string },
+  ) {
+    const { filename, mime } = body;
+    if (!filename || !mime)
+      throw new BadRequestException('filename and mime are required');
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimes.includes(mime))
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WebP images are allowed',
+      );
+    return this.brandsService.getImageUploadUrl(id, filename, mime);
   }
 }

@@ -285,4 +285,35 @@ export class CategoryBannersService {
       where: { id },
     });
   }
+
+  async getImageUploadUrl(id: number, filename: string, mime: string) {
+    // Check if category banner exists
+    const categoryBanner = await this.prisma.categoryBanner.findUnique({
+      where: { id },
+    });
+    if (!categoryBanner) {
+      throw new NotFoundException(`Category banner with ID ${id} not found`);
+    }
+
+    // Generate S3 key and presigned URL
+    const key = `category-banners/${id}/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
+    const uploadUrl = await this.s3.getPresignedPut(key, mime, 300);
+
+    // Update the category banner with the new image key
+    await this.prisma.categoryBanner.update({
+      where: { id },
+      data: {
+        image_url: key,
+        image_mime: mime,
+        image_filename: filename,
+      },
+    });
+
+    return {
+      uploadUrl,
+      key,
+      expiresIn: 300,
+      message: 'Upload your image to the uploadUrl, then the image_url field will be automatically updated',
+    };
+  }
 }

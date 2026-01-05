@@ -413,4 +413,35 @@ export class ProductKitsService {
       where: { id },
     });
   }
+
+  async getImageUploadUrl(id: number, filename: string, mime: string) {
+    // Check if product kit exists
+    const productKit = await this.prisma.productKit.findUnique({
+      where: { id },
+    });
+    if (!productKit) {
+      throw new NotFoundException(`Product kit with ID ${id} not found`);
+    }
+
+    // Generate S3 key and presigned URL
+    const key = `product-kits/${id}/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
+    const uploadUrl = await this.s3.getPresignedPut(key, mime, 300);
+
+    // Update the product kit with the new image key
+    await this.prisma.productKit.update({
+      where: { id },
+      data: {
+        image_url: key,
+        image_mime: mime,
+        image_filename: filename,
+      },
+    });
+
+    return {
+      uploadUrl,
+      key,
+      expiresIn: 300,
+      message: 'Upload your image to the uploadUrl, then the image_url field will be automatically updated',
+    };
+  }
 }

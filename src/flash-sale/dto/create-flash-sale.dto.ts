@@ -3,7 +3,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsBoolean,
-  IsUrl,
   IsInt,
   Min,
   Max,
@@ -22,8 +21,8 @@ export class CreateFlashSaleDto {
   @IsNotEmpty()
   sale_end_time: Date;
 
-  @ApiProperty({ example: 'https://s3.amazonaws.com/bucket/flash-sale.jpg' })
-  @IsUrl()
+  @ApiProperty({ example: 'flash-sales/weekend-sale.jpg' })
+  @IsString()
   @IsNotEmpty()
   image_url: string;
 

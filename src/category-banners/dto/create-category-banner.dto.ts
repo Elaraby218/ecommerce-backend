@@ -3,7 +3,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsBoolean,
-  IsUrl,
   IsString,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -14,8 +13,8 @@ export class CreateCategoryBannerDto {
   @IsNotEmpty()
   category_id: number;
 
-  @ApiProperty({ example: 'https://s3.amazonaws.com/bucket/banner.jpg' })
-  @IsUrl()
+  @ApiProperty({ example: 'category-banners/electronics-banner.jpg' })
+  @IsString()
   @IsNotEmpty()
   image_url: string;
 

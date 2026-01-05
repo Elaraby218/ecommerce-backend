@@ -159,4 +159,35 @@ export class FlashSaleService {
       where: { id },
     });
   }
+
+  async getImageUploadUrl(id: number, filename: string, mime: string) {
+    // Check if flash sale exists
+    const flashSale = await this.prisma.flashSale.findUnique({
+      where: { id },
+    });
+    if (!flashSale) {
+      throw new NotFoundException(`Flash sale with ID ${id} not found`);
+    }
+
+    // Generate S3 key and presigned URL
+    const key = `flash-sales/${id}/${Date.now()}-${filename.replace(/\s+/g, '_')}`;
+    const uploadUrl = await this.s3.getPresignedPut(key, mime, 300);
+
+    // Update the flash sale with the new image key
+    await this.prisma.flashSale.update({
+      where: { id },
+      data: {
+        image_url: key,
+        image_mime: mime,
+        image_filename: filename,
+      },
+    });
+
+    return {
+      uploadUrl,
+      key,
+      expiresIn: 300,
+      message: 'Upload your image to the uploadUrl, then the image_url field will be automatically updated',
+    };
+  }
 }
