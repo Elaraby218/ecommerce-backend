@@ -50,68 +50,80 @@ Create a `.env` file in the root directory and follow these detailed steps for e
 
 ---
 
-#### 1️⃣ **Database Configuration (PostgreSQL)**
+#### 1️⃣ **Supabase Setup (Database + S3 Storage)**
 
-**Option A: Local PostgreSQL**
-1. Download and install PostgreSQL from [postgresql.org/download](https://www.postgresql.org/download/)
-2. During installation, set a password for the postgres user
-3. Open pgAdmin or use terminal to create a new database:
-   ```sql
-   CREATE DATABASE ecommerce_db;
-   ```
-4. Copy your connection string to `.env`:
-   ```env
-   DATABASE_URL="postgresql://postgres:your_password@localhost:5432/ecommerce_db?schema=public"
-   ```
+Supabase provides both PostgreSQL database and S3-compatible storage in one platform.
 
-**Option B: Cloud Database (Neon - Recommended for Production)**
-1. Visit [neon.tech](https://neon.tech)
-2. Sign up for a free account
-3. Click **"Create Project"**
-4. Choose your region (closest to your users)
-5. Copy the connection string shown (starts with `postgresql://`)
-6. Paste in `.env`:
-   ```env
-   DATABASE_URL="postgresql://user:pass@ep-cool-sound-123456.us-east-2.aws.neon.tech/neondb?sslmode=require"
-   ```
-
-**Option C: Supabase**
+**Step 1: Create Supabase Account & Project**
 1. Visit [supabase.com](https://supabase.com)
-2. Sign in and create a new project
-3. Wait for database provisioning (~2 minutes)
-4. Go to **Settings** → **Database**
-5. Copy the **Connection String** (URI format)
-6. Replace `[YOUR-PASSWORD]` with your actual database password
+2. Click **"Start your project"** or **"Sign in"**
+3. Sign up using GitHub, Google, or email
+4. Once logged in, click **"New project"**
+5. Fill in project details:
+   - **Name**: `ecommerce-backend` (or your choice)
+   - **Database Password**: Create a strong password (save it!)
+   - **Region**: Choose closest to your users (e.g., `East US`, `Europe West`)
+   - **Pricing Plan**: Select **Free** (includes 500MB database + 1GB storage)
+6. Click **"Create new project"**
+7. Wait ~2 minutes for project provisioning
+
+**Step 2: Get Database Connection String**
+1. In your Supabase project dashboard, go to **Settings** (gear icon in sidebar)
+2. Click **"Database"** from the settings menu
+3. Scroll down to **"Connection string"** section
+4. Select **"URI"** tab (not Session mode)
+5. Copy the connection string (looks like):
+   ```
+   postgresql://postgres.xxxxxxxxxxxxx:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+   ```
+6. Replace `[YOUR-PASSWORD]` with the database password you created in Step 1
 7. Paste in `.env`:
    ```env
-   DATABASE_URL="postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
+   DATABASE_URL="postgresql://postgres.xxxxxxxxxxxxx:your_actual_password@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
    ```
+
+**Step 3: Setup S3 Storage (Supabase Storage)**
+1. In your Supabase dashboard, click **"Storage"** in the sidebar
+2. Click **"Create a new bucket"**
+3. Enter bucket details:
+   - **Name**: `ecommerce-images` (or your choice)
+   - **Public bucket**: Toggle **ON** (allows direct image access)
+4. Click **"Create bucket"**
+
+**Step 4: Get S3 Access Keys**
+1. Still in Supabase dashboard, go to **Settings** → **API**
+2. Scroll to **"Project API keys"** section
+3. You'll see:
+   - **Project URL**: `https://xxxxxxxxxxxxx.supabase.co`
+   - **anon public key**: (this is NOT what we need)
+   - **service_role key**: (we need this for backend)
+4. Scroll down to **"S3 Access Keys"** section
+5. Click **"Generate new S3 access keys"**
+6. Copy both:
+   - **Access Key ID**: Starts with `S3_` or similar
+   - **Secret Access Key**: Long random string (shown only once!)
+7. Copy the **S3 Endpoint URL** shown (usually like `https://xxxxxxxxxxxxx.supabase.co/storage/v1/s3`)
+
+**Step 5: Configure .env for Supabase S3**
+```env
+S3_REGION="us-east-1"  # Supabase uses this region internally
+S3_BUCKET="ecommerce-images"  # Your bucket name from Step 3
+S3_ACCESS_KEY_ID="your_s3_access_key_id_here"  # From Step 4
+S3_SECRET_ACCESS_KEY="your_s3_secret_access_key_here"  # From Step 4
+S3_ENDPOINT="https://xxxxxxxxxxxxx.supabase.co/storage/v1/s3"  # From Step 4
+```
+
+**✅ Verification**
+- Test database: Run `npx prisma db push` - should connect successfully
+- Test S3: Upload an image through the API - should work without errors
+- Check Supabase dashboard → Storage to see uploaded files
 
 ---
 
-#### 2️⃣ **JWT Secret (Authentication)**
+<details>
+<summary><b>Alternative: AWS S3 (Click to expand)</b></summary>
 
-**Simple Generation:**
-1. Open your terminal
-2. Run one of these commands:
-   ```bash
-   # Node.js
-   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-   
-   # Or use an online generator
-   # Visit: https://generate-secret.vercel.app/64
-   ```
-3. Copy the generated string
-4. Paste in `.env`:
-   ```env
-   JWT_SECRET="your_generated_64_character_random_string_here"
-   ```
-
-**⚠️ Security Note**: Never use simple words or commit this secret to Git!
-
----
-
-#### 3️⃣ **AWS S3 Storage (For Image Uploads)**
+If you prefer using AWS S3 instead of Supabase Storage:
 
 **Step 1: Create AWS Account**
 1. Visit [aws.amazon.com](https://aws.amazon.com)
@@ -156,7 +168,7 @@ Create a `.env` file in the root directory and follow these detailed steps for e
 8. Click **Next** → **Next** → **Create user**
 9. **⚠️ IMPORTANT**: Copy the **Access key ID** and **Secret access key** (shown only once!)
 
-**Step 5: Add to .env**
+**Step 5: Configure .env for AWS S3**
 ```env
 S3_REGION="us-east-1"
 S3_BUCKET="my-ecommerce-images"
@@ -165,24 +177,35 @@ S3_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 S3_ENDPOINT=""  # Leave empty for AWS S3
 ```
 
-**Alternative: MinIO (Self-hosted S3)**
-1. Visit [min.io](https://min.io)
-2. Download MinIO server
-3. Run: `minio server /data`
-4. Access console at `http://localhost:9001`
-5. Create a bucket and access keys
-6. Add to `.env`:
-   ```env
-   S3_REGION="us-east-1"
-   S3_BUCKET="ecommerce"
-   S3_ACCESS_KEY_ID="minioadmin"
-   S3_SECRET_ACCESS_KEY="minioadmin"
-   S3_ENDPOINT="http://localhost:9000"
-   ```
+</details>
 
 ---
 
-#### 4️⃣ **Email Service (SMTP) - Optional**
+---
+
+#### 2️⃣ **JWT Secret (Authentication)**
+
+**Simple Generation:**
+1. Open your terminal
+2. Run one of these commands:
+   ```bash
+   # Node.js
+   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+   
+   # Or use an online generator
+   # Visit: https://generate-secret.vercel.app/64
+   ```
+3. Copy the generated string
+4. Paste in `.env`:
+   ```env
+   JWT_SECRET="your_generated_64_character_random_string_here"
+   ```
+
+**⚠️ Security Note**: Never use simple words or commit this secret to Git!
+
+---
+
+#### 3️⃣ **Email Service (SMTP) - Optional**
 
 **Option A: Gmail (Free)**
 1. Visit [myaccount.google.com](https://myaccount.google.com)
@@ -232,24 +255,26 @@ SMTP_ENABLED="false"
 
 ---
 
-#### 5️⃣ **Final .env File Example**
+#### 4️⃣ **Final .env File Example**
+
+Here's a complete example of your `.env` file using Supabase:
 
 ```env
-# Database (Required)
-DATABASE_URL="postgresql://user:pass@host:5432/dbname?schema=public"
+# Database (Supabase PostgreSQL)
+DATABASE_URL="postgresql://postgres.xxxxxxxxxxxxx:your_password@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
 
 # JWT Authentication (Required)
 JWT_SECRET="generate_a_secure_random_string_here_64_characters_minimum"
 
-# AWS S3 Storage (Required for image uploads)
+# S3 Storage (Supabase S3)
 S3_REGION="us-east-1"
-S3_BUCKET="your-bucket-name"
-S3_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE"
-S3_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-S3_ENDPOINT=""  # Leave empty for AWS, or specify MinIO endpoint
+S3_BUCKET="ecommerce-images"
+S3_ACCESS_KEY_ID="your_supabase_s3_access_key_id"
+S3_SECRET_ACCESS_KEY="your_supabase_s3_secret_access_key"
+S3_ENDPOINT="https://xxxxxxxxxxxxx.supabase.co/storage/v1/s3"
 
-# Email Service (Optional)
-SMTP_ENABLED="false"  # Set to "true" to enable
+# Email Service (Optional - can be disabled for development)
+SMTP_ENABLED="false"  # Set to "true" when you configure email
 SMTP_HOST="smtp.gmail.com"
 SMTP_PORT="587"
 SMTP_SECURE="false"
@@ -258,7 +283,7 @@ SMTP_PASS="your-app-password"
 SMTP_FROM="no-reply@yourdomain.com"
 
 # Environment
-NODE_ENV="development"  # or "production"
+NODE_ENV="development"  # Change to "production" for deployment
 ```
 
 ---
