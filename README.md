@@ -42,7 +42,240 @@ A powerful, scalable, and feature-rich e-commerce backend built with **NestJS**,
 
 ---
 
-## 🚀 Quick Start
+## � Environment Setup Guide
+
+### Step-by-Step API Keys Configuration
+
+Create a `.env` file in the root directory and follow these detailed steps for each service:
+
+---
+
+#### 1️⃣ **Database Configuration (PostgreSQL)**
+
+**Option A: Local PostgreSQL**
+1. Download and install PostgreSQL from [postgresql.org/download](https://www.postgresql.org/download/)
+2. During installation, set a password for the postgres user
+3. Open pgAdmin or use terminal to create a new database:
+   ```sql
+   CREATE DATABASE ecommerce_db;
+   ```
+4. Copy your connection string to `.env`:
+   ```env
+   DATABASE_URL="postgresql://postgres:your_password@localhost:5432/ecommerce_db?schema=public"
+   ```
+
+**Option B: Cloud Database (Neon - Recommended for Production)**
+1. Visit [neon.tech](https://neon.tech)
+2. Sign up for a free account
+3. Click **"Create Project"**
+4. Choose your region (closest to your users)
+5. Copy the connection string shown (starts with `postgresql://`)
+6. Paste in `.env`:
+   ```env
+   DATABASE_URL="postgresql://user:pass@ep-cool-sound-123456.us-east-2.aws.neon.tech/neondb?sslmode=require"
+   ```
+
+**Option C: Supabase**
+1. Visit [supabase.com](https://supabase.com)
+2. Sign in and create a new project
+3. Wait for database provisioning (~2 minutes)
+4. Go to **Settings** → **Database**
+5. Copy the **Connection String** (URI format)
+6. Replace `[YOUR-PASSWORD]` with your actual database password
+7. Paste in `.env`:
+   ```env
+   DATABASE_URL="postgresql://postgres.xxx:password@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
+   ```
+
+---
+
+#### 2️⃣ **JWT Secret (Authentication)**
+
+**Simple Generation:**
+1. Open your terminal
+2. Run one of these commands:
+   ```bash
+   # Node.js
+   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+   
+   # Or use an online generator
+   # Visit: https://generate-secret.vercel.app/64
+   ```
+3. Copy the generated string
+4. Paste in `.env`:
+   ```env
+   JWT_SECRET="your_generated_64_character_random_string_here"
+   ```
+
+**⚠️ Security Note**: Never use simple words or commit this secret to Git!
+
+---
+
+#### 3️⃣ **AWS S3 Storage (For Image Uploads)**
+
+**Step 1: Create AWS Account**
+1. Visit [aws.amazon.com](https://aws.amazon.com)
+2. Click **"Create an AWS Account"**
+3. Complete registration (requires credit card, but free tier available)
+
+**Step 2: Create S3 Bucket**
+1. Log into AWS Console
+2. Search for **"S3"** in the services search
+3. Click **"Create bucket"**
+4. Enter a unique bucket name (e.g., `my-ecommerce-images`)
+5. Choose region (e.g., `us-east-1`)
+6. **Uncheck** "Block all public access" (for image serving)
+7. Acknowledge the warning
+8. Click **"Create bucket"**
+
+**Step 3: Set Bucket CORS**
+1. Click on your newly created bucket
+2. Go to **Permissions** tab
+3. Scroll to **Cross-origin resource sharing (CORS)**
+4. Click **Edit** and paste:
+   ```json
+   [
+     {
+       "AllowedHeaders": ["*"],
+       "AllowedMethods": ["GET", "PUT", "POST", "DELETE"],
+       "AllowedOrigins": ["*"],
+       "ExposeHeaders": ["ETag"]
+     }
+   ]
+   ```
+5. Click **Save changes**
+
+**Step 4: Create IAM User**
+1. Search for **"IAM"** in AWS services
+2. Click **"Users"** → **"Add users"**
+3. Enter username: `ecommerce-s3-user`
+4. Select **"Access key - Programmatic access"**
+5. Click **Next: Permissions**
+6. Click **"Attach existing policies directly"**
+7. Search and select **"AmazonS3FullAccess"**
+8. Click **Next** → **Next** → **Create user**
+9. **⚠️ IMPORTANT**: Copy the **Access key ID** and **Secret access key** (shown only once!)
+
+**Step 5: Add to .env**
+```env
+S3_REGION="us-east-1"
+S3_BUCKET="my-ecommerce-images"
+S3_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE"
+S3_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+S3_ENDPOINT=""  # Leave empty for AWS S3
+```
+
+**Alternative: MinIO (Self-hosted S3)**
+1. Visit [min.io](https://min.io)
+2. Download MinIO server
+3. Run: `minio server /data`
+4. Access console at `http://localhost:9001`
+5. Create a bucket and access keys
+6. Add to `.env`:
+   ```env
+   S3_REGION="us-east-1"
+   S3_BUCKET="ecommerce"
+   S3_ACCESS_KEY_ID="minioadmin"
+   S3_SECRET_ACCESS_KEY="minioadmin"
+   S3_ENDPOINT="http://localhost:9000"
+   ```
+
+---
+
+#### 4️⃣ **Email Service (SMTP) - Optional**
+
+**Option A: Gmail (Free)**
+1. Visit [myaccount.google.com](https://myaccount.google.com)
+2. Go to **Security**
+3. Enable **2-Step Verification** (required for app passwords)
+4. Search for **"App passwords"**
+5. Click **"App passwords"**
+6. Select **App**: "Mail", **Device**: "Other (Custom name)"
+7. Enter "Ecommerce Backend"
+8. Click **Generate**
+9. Copy the 16-character password (shown once)
+10. Add to `.env`:
+    ```env
+    SMTP_ENABLED="true"
+    SMTP_HOST="smtp.gmail.com"
+    SMTP_PORT="587"
+    SMTP_SECURE="false"
+    SMTP_USER="your-email@gmail.com"
+    SMTP_PASS="abcd efgh ijkl mnop"  # The 16-char app password
+    SMTP_FROM="no-reply@yourdomain.com"
+    ```
+
+**Option B: SendGrid (Recommended for Production)**
+1. Visit [sendgrid.com](https://sendgrid.com)
+2. Sign up for free account (100 emails/day free)
+3. Go to **Settings** → **API Keys**
+4. Click **"Create API Key"**
+5. Name it "Ecommerce Backend"
+6. Choose **"Full Access"**
+7. Click **Create & View**
+8. Copy the API key (starts with `SG.`)
+9. Add to `.env`:
+    ```env
+    SMTP_ENABLED="true"
+    SMTP_HOST="smtp.sendgrid.net"
+    SMTP_PORT="587"
+    SMTP_SECURE="false"
+    SMTP_USER="apikey"
+    SMTP_PASS="SG.your_actual_api_key_here"
+    SMTP_FROM="noreply@yourdomain.com"
+    ```
+
+**Option C: Disable Email (Development)**
+```env
+SMTP_ENABLED="false"
+```
+
+---
+
+#### 5️⃣ **Final .env File Example**
+
+```env
+# Database (Required)
+DATABASE_URL="postgresql://user:pass@host:5432/dbname?schema=public"
+
+# JWT Authentication (Required)
+JWT_SECRET="generate_a_secure_random_string_here_64_characters_minimum"
+
+# AWS S3 Storage (Required for image uploads)
+S3_REGION="us-east-1"
+S3_BUCKET="your-bucket-name"
+S3_ACCESS_KEY_ID="AKIAIOSFODNN7EXAMPLE"
+S3_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+S3_ENDPOINT=""  # Leave empty for AWS, or specify MinIO endpoint
+
+# Email Service (Optional)
+SMTP_ENABLED="false"  # Set to "true" to enable
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="587"
+SMTP_SECURE="false"
+SMTP_USER="your-email@gmail.com"
+SMTP_PASS="your-app-password"
+SMTP_FROM="no-reply@yourdomain.com"
+
+# Environment
+NODE_ENV="development"  # or "production"
+```
+
+---
+
+### ✅ Verification Checklist
+
+After setting up your `.env` file:
+- [ ] Database connection works (run `npx prisma db push`)
+- [ ] JWT secret is at least 32 characters
+- [ ] S3 bucket exists and credentials are correct
+- [ ] SMTP credentials work (send test email) or disabled
+- [ ] No spaces in environment variable names
+- [ ] No quotes around values unless they contain spaces
+
+---
+
+## �🚀 Quick Start
 
 ### 1. Database Setup
 Ensure you have Docker running, or update your `.env` with your PostgreSQL credentials.
